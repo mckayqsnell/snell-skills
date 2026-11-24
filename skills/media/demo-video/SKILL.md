@@ -23,7 +23,7 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 
 **Headless, always.** Every browser this skill starts runs headless, so nothing pops up or takes the user's mouse while it works. Open a visible one only if the user asks to watch. The one exception is a few-second sign-in copy from the user's own Chrome (`platforms/web.md`), after you tell them.
 
-**On Windows**, Claude Code runs commands in Git Bash, so the commands in this skill work as written. Quote every path: Windows user folders often have spaces (`C:\Users\First Last`). The scripts use Node's path tools and need no `sh`.
+**On Windows**, Claude Code usually runs commands in Git Bash, where the commands in this skill work as written; the `node …` commands also work in PowerShell. Quote every path: Windows user folders often have spaces (`C:\Users\First Last`). The scripts use Node's path tools and need no `sh`.
 
 **Full** mode (HyperFrames) is the default: zooms, captions, cards and sound in a real edit. **Quick** mode uses only Playwright's own cursor, chapter cards and overlays plus ffmpeg: plainer, faster, no plugin.
 
