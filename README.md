@@ -122,6 +122,8 @@ mkdir -p ~/.config/playwright && (umask 077; pbpaste > ~/.config/playwright/exte
 
 Or export it as `PLAYWRIGHT_MCP_EXTENSION_TOKEN`. With neither, Chrome asks you to click Allow each time. The skill tells you first, attaches to your Chrome for a moment, saves only that app's cookies and localStorage, and then tests headless.
 
+demo-video reads two optional settings for its voiceover. `ELEVENLABS_API_KEY` turns on ElevenLabs; set it in your shell, or put the line `ELEVENLABS_API_KEY=...` in `~/.config/snell-skills/local.env` (outside the plugin, so updates never wipe it). `DEMO_VOICE_PYTHON` points at an mlx-audio Python you already have. Without them the skill uses the free local voices, and it says how to set either up when you ask for it.
+
 ### 3. That's it.
 
 ## The skills
