@@ -4,6 +4,8 @@ For when HyperFrames isn't installed, or the user wants a fast cut. Playwright d
 
 Quick mode needs Playwright 1.64 or newer (`page.screencast.showActions`, `showChapter`, `showOverlay`): check with `node recorder/find-playwright.mjs`. On an older version, record with `recorder.mjs` (it falls back to raw CDP frames), add a title card and an end card with ffmpeg (`drawtext`, or a PNG you make with a headless page), and say in the hand-over that the cursor and captions are plain.
 
+Like every take, it runs headless: `launch()` defaults to `headless: true`, so don't change it.
+
 ## The take
 
 One Node script (or `playwright-cli run-code --filename take.js` with the body as `async page => { … }`):

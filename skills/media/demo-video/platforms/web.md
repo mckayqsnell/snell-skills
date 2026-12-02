@@ -32,7 +32,7 @@ In this order:
 
 1. **The app's own test login:** a test-login route, a seed or reset command, fixture users (search the repo for `test-login`, `seed`, `fixtures`, `reset`, `.env.example`). Put the reset at the top of each scene, so every take starts the same.
 2. **A saved sign-in:** sign in once with `playwright-cli`, then `state-save <workspace>/auth.json` with the full path (never into the app's repo), and pass it to `launch({ storageState: … })`. Add it to the run's scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`): it holds live cookies.
-3. **The user's own sign-in, borrowed once** through the Playwright Extension, only when the app needs their real account and nothing above works. Attach to their Chrome for a moment, save **only this app's** sign-in, then record headless from it:
+3. **The user's own sign-in, borrowed once** through the Playwright Extension, only when the app needs their real account and nothing above works. Tell the user first, in one line: "I'll attach to your Chrome for a few seconds to copy this app's sign-in; Chrome may come to the front." Then save **only this app's** sign-in and record headless from it:
 
    ```bash
    cat > <workspace>/app-state.js <<'EOF'
@@ -44,15 +44,16 @@ In this order:
      };
    }
    EOF
-   TOKEN_FILE="${PLAYWRIGHT_EXTENSION_TOKEN_FILE:-$HOME/.config/playwright/extension-token}"
-   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE" 2>/dev/null)}" \
-     playwright-cli attach --extension=chrome --session=demo-real
-   playwright-cli -s=demo-real tab-new <app url>        # your own tab; note its index from tab-list
-   (umask 077; playwright-cli -s=demo-real --raw run-code --filename=<workspace>/app-state.js > <workspace>/auth.json)
-   playwright-cli -s=demo-real tab-close <index>; playwright-cli -s=demo-real close
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat ~/.config/playwright/extension-token 2>/dev/null)}" \
+     playwright-cli attach --extension=chrome --session=demo-real   # ledger: session demo-real
+   playwright-cli -s=demo-real tab-new "<app url>"   # your own tab; note its index from tab-list
+   (umask 077; playwright-cli -s=demo-real --raw run-code --filename=<workspace>/app-state.js > <workspace>/auth.json)   # ledger: auth.json
+   playwright-cli -s=demo-real tab-close <index>
+   playwright-cli -s=demo-real close           # ends the attach and its tab group
+   node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' <workspace>/auth.json
    ```
 
-   Then pass `<workspace>/auth.json` to `launch({ storageState: … })` and add it to the scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`). The token is the one the Playwright Extension shows. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command above falls back to `$PLAYWRIGHT_EXTENSION_TOKEN_FILE` (default `~/.config/playwright/extension-token`). Never print it. With no token, Chrome shows a connect page and the user clicks Allow. Never run plain `state-save` while attached: it writes every cookie in the user's Chrome to disk. The attached tab is in the user's real, visible Chrome, so keep this step short. sessionStorage and IndexedDB don't carry over: if the app comes up signed out, tell the user.
+   Pass `<workspace>/auth.json` to `launch({ storageState: … })` and add it to the scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`). The printed origin must be the app's; if it is another site's sign-in page, stop and ask. **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows. Never run plain `state-save` while attached: it writes every cookie in the user's Chrome to disk. sessionStorage and IndexedDB don't carry over: if the app comes up signed out, stop and ask the user.
 
 ## Launch settings
 

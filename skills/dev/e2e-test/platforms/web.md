@@ -30,10 +30,10 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
 **Signing in**, best first:
 
 1. A test login URL or seed user from the project (README, seed files, `.env.example`). Visit it, then `playwright-cli -s=e2e state-save "$SCRATCH/auth.json"` so later sessions start signed in with `state-load`.
-2. **The user's real sign-in, carried into a headless session.** Use this only when the app needs their real account and there is no test login. Borrow the sign-in from their Chrome once through the Playwright Extension, then test headless:
+2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login. Tell the user first, in one line: "I'll attach to your Chrome for a few seconds to copy this app's sign-in; Chrome may come to the front." This is the one step that touches a visible browser. Then:
 
    ```bash
-   cat > "$SCRATCH/app-state.js" <<'EOF'
+   cat > "$SCRATCH"/app-state.js <<'EOF'
    async page => {
      const url = page.url(), origin = new URL(url).origin;
      return {
@@ -42,20 +42,20 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
      };
    }
    EOF
-   TOKEN_FILE="${PLAYWRIGHT_EXTENSION_TOKEN_FILE:-$HOME/.config/playwright/extension-token}"
-   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE" 2>/dev/null)}" \
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat ~/.config/playwright/extension-token 2>/dev/null)}" \
      playwright-cli attach --extension=chrome --session=e2e-real   # ledger: session e2e-real
-   playwright-cli -s=e2e-real tab-new http://localhost:3000       # your own tab; note its index from tab-list
-   (umask 077; playwright-cli -s=e2e-real --raw run-code --filename="$SCRATCH/app-state.js" > "$SCRATCH/auth.json")   # ledger: auth.json
-   playwright-cli -s=e2e-real tab-close <index>; playwright-cli -s=e2e-real close
-   node -e 'const s=require(process.argv[1]); console.log(s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' "$SCRATCH/auth.json"
-   playwright-cli -s=e2e open; playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto http://localhost:3000
+   playwright-cli -s=e2e-real tab-new "http://localhost:3000"   # your own tab; note its index from tab-list
+   (umask 077; playwright-cli -s=e2e-real --raw run-code --filename="$SCRATCH"/app-state.js > "$SCRATCH"/auth.json)   # ledger: auth.json
+   playwright-cli -s=e2e-real tab-close <index>
+   playwright-cli -s=e2e-real close           # ends the attach and its tab group
+   node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' "$SCRATCH"/auth.json
+   playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto http://localhost:3000
    ```
 
-   - **The token** is the one the Playwright Extension shows. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too). The command above takes it from that variable, or else from `$PLAYWRIGHT_EXTENSION_TOKEN_FILE` (default `~/.config/playwright/extension-token`). Never print, echo or copy it. With no token, Chrome shows a connect page and the user clicks Allow.
-   - **Save only this app.** The script saves just the cookies sent to the app's URL and that origin's localStorage. Never run plain `state-save` in the attached session: it writes every cookie in the user's Chrome to disk. If the app's API is on another host, add its URL to the `cookies([...])` list.
-   - **While attached, you are in the user's own browser.** It is not headless, and the connect step can bring Chrome to the front, so keep this step short. Touch only the tab you opened.
-   - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. If the app stays signed out after `state-load`, tell the user. Then test in the attached tab, or ask for a test login.
+   - **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows.
+   - **Save only this app.** The script saves just the cookies sent to the app's URL and that origin's localStorage. Check that the origin the `node` line prints is the app's: if the tab landed on a sign-in page on another site, the user is not signed in, so stop and ask. Never run plain `state-save` in the attached session: it writes every cookie in the user's Chrome to disk. If the app's API is on another host, add its URL to the `cookies([...])` list.
+   - **Keep it short.** You are in the user's own Chrome: touch only the tab you opened, and close it and the attach as soon as the file is written.
+   - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. If the app is still signed out after `state-load`, stop and ask the user for a test login, or for a yes to test in their visible Chrome.
 
 Never type a real password. If neither way works, ask the user.
 
@@ -172,8 +172,7 @@ When the project has `playwright.config.*` and the user said yes:
 ```bash
 cd "$SCRATCH"                                # sessions belong to this folder
 playwright-cli -s=e2e close                  # each session you opened, by name
-playwright-cli -s=e2e-real tab-close <index> # the user's Chrome: only the tabs you opened
-playwright-cli -s=e2e-real close             # ends the attach and its tab group
+# if an attach to the user's Chrome is still open (signing in closes it): tab-close <your index>, then close
 playwright-cli list                          # none of your session names left
 ps aux | grep cliDaemon | grep -v grep       # no daemon left with your session names
 kill <pid of each server you started>

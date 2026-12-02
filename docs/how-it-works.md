@@ -68,6 +68,8 @@ SSH key, or `gh auth login` then `gh auth setup-git`).
 
 ### Personal paths: `local.env`
 
+The browser skills (e2e-test, demo-video) read one secret the user sets: the Playwright Extension token, from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` or `~/.config/playwright/extension-token`. They tell the user what to do when neither is set.
+
 One skill needs a per-machine path today: html-explain's `keep` saves pages
 to the folder in the `MY_SKILLS_KNOWLEDGE_DIR` environment variable (or
 `explain.keep_dir` in a `settings.md`), and asks the user when neither is

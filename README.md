@@ -120,7 +120,7 @@ To test an app signed in as you, install the [Playwright Extension](https://chro
 mkdir -p ~/.config/playwright && (umask 077; pbpaste > ~/.config/playwright/extension-token)
 ```
 
-Or export it as `PLAYWRIGHT_MCP_EXTENSION_TOKEN`, or set `PLAYWRIGHT_EXTENSION_TOKEN_FILE` to another file. The skill attaches to your Chrome for a moment, saves only that app's cookies and localStorage, and then tests headless.
+Or export it as `PLAYWRIGHT_MCP_EXTENSION_TOKEN`. With neither, Chrome asks you to click Allow each time. The skill tells you first, attaches to your Chrome for a moment, saves only that app's cookies and localStorage, and then tests headless.
 
 ### 3. That's it.
 
