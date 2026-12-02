@@ -4,11 +4,13 @@ How to run steps 5 and 8 of the e2e-test skill on anything with a page. Commands
 
 ## The tool
 
-Drive the browser with `playwright-cli` only. It is headless by default, so nothing pops up on the user's screen or takes their mouse. It saves screenshots straight to a file you name. It has emulation commands (dark, reduced motion, offline), `requests` / `response-body`, `route` mocks, tracing, video, and `run-code` for anything else. Every action prints the Playwright code it ran, ready for a spec.
+Drive the browser with `playwright-cli`. It saves screenshots straight to a file you name. It has emulation commands (dark, reduced motion, offline), `requests` / `response-body`, `route` mocks, tracing, video, and `run-code` for anything else. Every action prints the Playwright code it ran, ready for a spec.
 
-Don't use the Playwright MCP (`browser_*` tools), even if it is loaded. Its stock config opens a visible Chrome window that takes focus, and its tool list and snapshots fill your context. If the user asks for the MCP by name, use it and say it will open a window.
+**Headless, always.** `playwright-cli open` is headless by default: keep it that way. Never pass `--headed`. Never run `playwright-cli show`, `npx playwright show-trace` or `show-report`. Run the project's suite without `--headed`, `--ui` or a plain `--debug`. Each of these opens a window that takes the user's focus and mouse. Only the user saying "let me watch" changes this.
 
-`playwright-cli` writes a `.playwright-cli/` folder (snapshots, logs) into the folder you run it from, so run it from a scratch folder, never the project root. If it is not on the PATH, try `npx --no-install playwright cli`. Installing it or a browser needs the user's yes.
+`playwright-cli` writes a `.playwright-cli/` folder (snapshots, logs) into the folder you run it from, so run it from a scratch folder, never the project root. That also keeps it from reading a project's `.playwright/cli.config.json`. If it is not on the PATH, try `npx --no-install playwright cli`. Installing it or a browser needs the user's yes.
+
+> **Side note: agents without a terminal.** This skill is written for terminal agents (Claude Code, Codex). With no shell, use your app's own browser: the Claude Code desktop app's Browser pane, or the Codex desktop app's in-app browser (local pages only). Claude Code on the web has a shell and Chrome for Testing at `$CHROME_PATH`: use `playwright-cli` there, pointed at it with `PLAYWRIGHT_MCP_EXECUTABLE_PATH="$CHROME_PATH"`. Skip the Playwright MCP everywhere: its stock setup opens a visible Chrome.
 
 ## Set up
 
@@ -40,7 +42,9 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
      };
    }
    EOF
-   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE")}" playwright-cli attach --extension=chrome --session=e2e-real   # ledger: session e2e-real
+   TOKEN_FILE="${PLAYWRIGHT_EXTENSION_TOKEN_FILE:-$HOME/.config/playwright/extension-token}"
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE" 2>/dev/null)}" \
+     playwright-cli attach --extension=chrome --session=e2e-real   # ledger: session e2e-real
    playwright-cli -s=e2e-real tab-new http://localhost:3000       # your own tab; note its index from tab-list
    (umask 077; playwright-cli -s=e2e-real --raw run-code --filename="$SCRATCH/app-state.js" > "$SCRATCH/auth.json")   # ledger: auth.json
    playwright-cli -s=e2e-real tab-close <index>; playwright-cli -s=e2e-real close
@@ -48,7 +52,7 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
    playwright-cli -s=e2e open; playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto http://localhost:3000
    ```
 
-   - **The token.** The attach reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the same token the Playwright MCP uses). If that is not set, read it from the file the user keeps it in (`$TOKEN_FILE`; ask once which file). Never print, echo or copy the token. With no token, Chrome shows a connect page and the user clicks Allow.
+   - **The token** is the one the Playwright Extension shows. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too). The command above takes it from that variable, or else from `$PLAYWRIGHT_EXTENSION_TOKEN_FILE` (default `~/.config/playwright/extension-token`). Never print, echo or copy it. With no token, Chrome shows a connect page and the user clicks Allow.
    - **Save only this app.** The script saves just the cookies sent to the app's URL and that origin's localStorage. Never run plain `state-save` in the attached session: it writes every cookie in the user's Chrome to disk. If the app's API is on another host, add its URL to the `cookies([...])` list.
    - **While attached, you are in the user's own browser.** It is not headless, and the connect step can bring Chrome to the front, so keep this step short. Touch only the tab you opened.
    - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. If the app stays signed out after `state-load`, tell the user. Then test in the attached tab, or ask for a test login.

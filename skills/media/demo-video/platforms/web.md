@@ -20,7 +20,9 @@ Playwright and `playwright-cli` ship recording features often. Before you write 
 | Record the real takes | `recorder/scenes.mjs` (Node, `recorder.mjs`) | Exact timing, 3200 px frames at 60 fps, and the event log the edit needs. `playwright-cli video-start` can't give you the log. |
 | Quick mode take | `playwright-cli run-code --filename take.js` or a Node script | Playwright's own cursor and cards; see `../references/quick.md`. |
 
-Run every browser headless. Keep one browser open at a time. Don't use the Playwright MCP (`browser_*` tools), even if it is loaded: its stock config opens a Chrome window that takes the user's focus and mouse. Use it only if the user asks for it by name.
+**Headless, always.** Every browser here runs headless: `playwright-cli` by default, and `launch()` in `recorder.mjs` by default (`headless: true`). Never pass `--headed` or `headless: false`, and never open `playwright-cli show` or a trace viewer, unless the user asks to watch. A window that pops up takes the user's focus and mouse. Keep one browser open at a time.
+
+> **Side note: agents without a terminal.** This skill is written for terminal agents (Claude Code, Codex). The recorder needs Node, so with no shell there is no full take. Explore with your app's own browser instead: the Claude Code desktop app's Browser pane, or the Codex desktop app's in-app browser (local pages only). Claude Code on the web has a shell and Chrome for Testing at `$CHROME_PATH`: point `playwright-cli` at it with `PLAYWRIGHT_MCP_EXECUTABLE_PATH="$CHROME_PATH"`. Skip the Playwright MCP everywhere: its stock setup opens a visible Chrome.
 
 A dev server on self-signed HTTPS: headless `playwright-cli open` needs `--config=<workspace>/cli.json` with `{"browser":{"contextOptions":{"ignoreHTTPSErrors":true}}}` (keep it in the workspace, never in the app's repo). Or explore with a short Node script that calls recorder's `launch()`: it ignores certificate errors only for a local `APP_URL` (localhost, 127.0.0.1, `*.test`); pass `ignoreHTTPSErrors: true` for another self-signed host you trust. Some composers ignore `fill` then `press Enter`; type with key presses as a person would.
 
@@ -42,13 +44,15 @@ In this order:
      };
    }
    EOF
-   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE")}" playwright-cli attach --extension=chrome --session=demo-real
+   TOKEN_FILE="${PLAYWRIGHT_EXTENSION_TOKEN_FILE:-$HOME/.config/playwright/extension-token}"
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat "$TOKEN_FILE" 2>/dev/null)}" \
+     playwright-cli attach --extension=chrome --session=demo-real
    playwright-cli -s=demo-real tab-new <app url>        # your own tab; note its index from tab-list
    (umask 077; playwright-cli -s=demo-real --raw run-code --filename=<workspace>/app-state.js > <workspace>/auth.json)
    playwright-cli -s=demo-real tab-close <index>; playwright-cli -s=demo-real close
    ```
 
-   Then pass `<workspace>/auth.json` to `launch({ storageState: … })` and add it to the scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`). The token is the one the Playwright MCP uses: take it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN`, or from the file the user keeps it in (`$TOKEN_FILE`; ask once which file). Never print it. Never run plain `state-save` while attached: it writes every cookie in the user's Chrome to disk. The attached tab is in the user's real, visible Chrome, so keep this step short. sessionStorage and IndexedDB don't carry over: if the app comes up signed out, tell the user.
+   Then pass `<workspace>/auth.json` to `launch({ storageState: … })` and add it to the scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`). The token is the one the Playwright Extension shows. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command above falls back to `$PLAYWRIGHT_EXTENSION_TOKEN_FILE` (default `~/.config/playwright/extension-token`). Never print it. With no token, Chrome shows a connect page and the user clicks Allow. Never run plain `state-save` while attached: it writes every cookie in the user's Chrome to disk. The attached tab is in the user's real, visible Chrome, so keep this step short. sessionStorage and IndexedDB don't carry over: if the app comes up signed out, tell the user.
 
 ## Launch settings
 

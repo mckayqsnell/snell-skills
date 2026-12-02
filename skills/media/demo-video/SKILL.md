@@ -21,6 +21,8 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 | Playwright | `node <skill>/scripts/find-playwright.mjs` from the app's folder prints a path | Ask before installing anything. `@playwright/cli` globally is the lightest. |
 | HyperFrames | the `hyperframes:hyperframes` skill is listed | Suggest `claude plugin marketplace add heygen-com/hyperframes`, then `claude plugin install hyperframes@hyperframes`. Until then, offer **Quick** mode. |
 
+**Headless, always.** Every browser this skill starts runs headless, so nothing pops up or takes the user's mouse while it works. Open a visible one only if the user asks to watch.
+
 **Full** mode (HyperFrames) is the default: zooms, captions, cards and sound in a real edit. **Quick** mode uses only Playwright's own cursor, chapter cards and overlays plus ffmpeg: plainer, faster, no plugin.
 
 ## 2. Line up with the user
