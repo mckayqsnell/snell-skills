@@ -115,7 +115,7 @@ Color means something. Use at most 3 hues in one drawing (teal, violet, ochre, r
 
 ## Check before you hand over
 
-If you have a browser, open the page headless and check. Prefer `playwright-cli` with your own `-s=<name>` session, which is headless by default; a browser that opens a window on the user's screen is a last resort. Check:
+If `playwright-cli` is installed, open the page headless with your own `-s=<name>` session (headless by default) and check. Don't use the Playwright MCP (`browser_*` tools) or any browser that opens a window on the user's screen: it takes the user's focus and mouse. Check:
 
 1. Desktop light, desktop dark, a wide screen (1600 px or more), and phone at 390 px. Nothing scrolls sideways except drawings and code in their own box.
 2. No console errors.

@@ -145,7 +145,7 @@ Go through the ledger line by line, also when the run stopped early:
 
 - close each browser session you opened, by name, and each tab you opened in the user's browser;
 - stop each server you started (leave running what was running before you came);
-- delete scratch files: one-off scripts, JSON dumps, snapshots, traces, videos, `.playwright-cli/` and `.playwright-mcp/` folders you created;
+- delete scratch files: one-off scripts, JSON dumps, snapshots, traces, videos, `.playwright-cli/` folders and `auth.json` files you created;
 - delete any saved sign-in state (`auth.json`: live cookies) unless the user asked to keep it; never put it in the report folder or the repo;
 - keep the report, its screenshots and anything worth running again (a script the user may reuse): name them in the report and ask before deleting them.
 
