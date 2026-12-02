@@ -167,69 +167,69 @@ importers:
   .:
     devDependencies:
       '@anthropic-ai/claude-code':
-        specifier: 2.1.322
-        version: 2.1.322
+        specifier: 2.1.332
+        version: 2.1.332
       '@changesets/cli':
         specifier: 3.0.3
         version: 3.0.3
       markdownlint-cli2:
-        specifier: 0.24.1
-        version: 0.24.1
+        specifier: 0.24.2
+        version: 0.24.2
       skills:
-        specifier: 1.8.1
-        version: 1.8.1
+        specifier: 1.9.0
+        version: 1.9.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
 
 packages:
 
-  '@anthropic-ai/claude-code-darwin-arm64@2.1.322':
-    resolution: {integrity: sha512-OAx5Y7V7tGCi0tWuDV3lwcDWmIua512NgpClLbqvwC9m+mbLiaytgVLXf4unTXBjMf+QbQiIUO1Kus90PklDhA==}
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.332':
+    resolution: {integrity: sha512-L/F5mypyB7SK59cesiAqGv1bVNd+8xTn0LF5kV6EGL6UMhofVJMFlokhDRoxNzANNC5i/5JdzfJyDOKUbZObiA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@anthropic-ai/claude-code-darwin-x64@2.1.322':
-    resolution: {integrity: sha512-nGpWAtSEI1OMMVzlMGS4MuXZ6Op0kzXPnTzhbipgEA7Ym3LFHuCWE//9jB20xcy55zx9lagSe4tb9kRfvZ9Xdw==}
+  '@anthropic-ai/claude-code-darwin-x64@2.1.332':
+    resolution: {integrity: sha512-i0GV2ejBOeHMXs+XPCd1IaJj1GV3VdZl8hiQD6hLMR/N7f4Nt8q4Edj1GYJCKXPLJa/zsE9Uv6r9rZ/ldVFQPQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.322':
-    resolution: {integrity: sha512-lcJl5oH4RtUVp7uRSpj/jrXubXDrK1v62lt50lyAaILH5wJM/psaTTlF8E+aFGFd0MT7nGinypjYapgB88Zhvg==}
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.332':
+    resolution: {integrity: sha512-jdjkkJLfAQ9M1HbT05tZHQpGNZUEPUebYwW/xpiMypZddB0lNlHlB9mXfOVV/UUPO0JCghj1NSQjxhhJc4L4CA==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-code-linux-arm64@2.1.322':
-    resolution: {integrity: sha512-YYNp1op87WWcBEE6jC1neOjMDPdn4Iy+kUHyFcI1GsLl4IwH7EjZlwVKcpsZqVbE0IXEFaOldmyOHC1y3j18Ag==}
+  '@anthropic-ai/claude-code-linux-arm64@2.1.332':
+    resolution: {integrity: sha512-BlHNEtK38KBPWU31F4lUSS9sHclCyfWbThT1CErvxxH8+XcljYLZlQwdyXBkTD62rw1TgfE1u1a+quMWS0NSJg==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.322':
-    resolution: {integrity: sha512-Tmb7C0xAFVLe4pWBmIxlAfulysXfdqgAd1GGp0DWrGxY9YZ5uiIaq25GeddBxB9IfNfWrZBcWU2g9Skb4piazQ==}
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.332':
+    resolution: {integrity: sha512-QoQzwipnqRAdBKDAJNJ2Qvl37G6x8nCugfOQa+nuMcGIRgGEOLeWoq3pTLMQRScL37estAQBGH9ygR3WFVbIfw==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-code-linux-x64@2.1.322':
-    resolution: {integrity: sha512-0DoaNAXLWCYYIGachWBCkTUsS8dOOgvk4R2fFKdrLejO9XlRTwaWUMD9ONdDmv0csdpwxj4qLUN6zWMaG2Sz6g==}
+  '@anthropic-ai/claude-code-linux-x64@2.1.332':
+    resolution: {integrity: sha512-f4JWhzwYutJIHScC7/dYOPX6s28tt7ZADhsOi8zwOHq5fFPEuUeChh2NMfinSg0GrUckYxaeebC4h0DqiKzLcw==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-code-win32-arm64@2.1.322':
-    resolution: {integrity: sha512-UTmhBanbWh5/i3a3o2CWfewluw5xWvvSr8TpfZs/XHBKQsWybMorUwDJIJDErkyy+cQ55UklH7foJIqGBMjjGQ==}
+  '@anthropic-ai/claude-code-win32-arm64@2.1.332':
+    resolution: {integrity: sha512-rd2vER0bvylh1FHmXH/xC0SjoSF6RCsP+ezmDPR6qJLn+Mm4qfmBNC2JYfAH6KmrYq6u0O8m8YL/R95yAMgNvA==}
     cpu: [arm64]
     os: [win32]
 
-  '@anthropic-ai/claude-code-win32-x64@2.1.322':
-    resolution: {integrity: sha512-MCf137rbW8N6PjmF04HHmKfc+yKHu8w3Uq0yqkIj5snr3KHAL4et+H5bMe05DgFmjdnRoXIVcaXg4QXgHNUw4A==}
+  '@anthropic-ai/claude-code-win32-x64@2.1.332':
+    resolution: {integrity: sha512-BqPm3Fqw8LqRooC8QZUVAfaepl+jNb7JV1yp1atCyoU6kpm1CZ7z/6+IUHsrD8ljq/K2yb13obMw0mo3BA5dzw==}
     cpu: [x64]
     os: [win32]
 
-  '@anthropic-ai/claude-code@2.1.322':
-    resolution: {integrity: sha512-oP7oW4vM5DREWfL1jn4JSGlmLcrJ5QmppgADrVNJBUPiC1mQ5YvRrke0on+YZ/3QhKIaCJtdr6jPvehcAQIHLQ==}
+  '@anthropic-ai/claude-code@2.1.332':
+    resolution: {integrity: sha512-tvSh6bLvEbd97APD31AnojOrRC3AmcRj5R8sF8QIQitu3x2ucOb1kKmTkGDw41kjva+CGJfpkt+wYouk6yv56Q==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
@@ -518,13 +518,13 @@ packages:
     peerDependencies:
       markdownlint-cli2: '>=0.0.4'
 
-  markdownlint-cli2@0.24.1:
-    resolution: {integrity: sha512-nLhes/MIPJQLm+Gmh+3jQEnwMOaalaN0wfCD2qz1247zNZ7R3r2WDHJB191x4hcy6soKAUTybp1bFK7aJGw/WA==}
+  markdownlint-cli2@0.24.2:
+    resolution: {integrity: sha512-bgxzhJkgR7t2puRgePHZYVqKzC90etPzxOC+9ZNATjAVJB2zs7EAolfF1inVsrkgYN+ykVIHIxk0WypG2VVLZA==}
     engines: {node: '>=22'}
     hasBin: true
 
-  markdownlint@0.42.1:
-    resolution: {integrity: sha512-Otolm9JX12iO2NG5cetlKfzGygpiLSlHuqXKxoT6HGhN5HtbxprJPicKZqqCQd88qOvUi/TEs3o1AmcYioVscA==}
+  markdownlint@0.42.2:
+    resolution: {integrity: sha512-IhlUBVT+kHBX+u3EjEsQdFB4q0Rl0Hx+JsGsvVkonNut1/n8Kv8yXzwk0pazC9uF35JlwMZ+LxV4CQ9YNAbG8w==}
     engines: {node: '>=22'}
 
   mdurl@2.1.0:
@@ -677,8 +677,8 @@ packages:
   sisteransi@1.0.5:
     resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
 
-  skills@1.8.1:
-    resolution: {integrity: sha512-QK3wlZ5j8wcpLPUOXt7+1Gu1f9JKpv7lBpO0zmqKa5VBrt45/woVo8Max1x4wha3pCNafNHiiodYK6Xi/0alQQ==}
+  skills@1.9.0:
+    resolution: {integrity: sha512-8p27fa6SnpDLrGIpqbhNIHg8+uukR2lg/0qDoKPk85pU3/zyXiU67tEjvXHLrzybBefIAWpWZ2Oc+enlvSSVqg==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -732,40 +732,40 @@ packages:
 
 snapshots:
 
-  '@anthropic-ai/claude-code-darwin-arm64@2.1.322':
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-darwin-x64@2.1.322':
+  '@anthropic-ai/claude-code-darwin-x64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.322':
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-arm64@2.1.322':
+  '@anthropic-ai/claude-code-linux-arm64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.322':
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-x64@2.1.322':
+  '@anthropic-ai/claude-code-linux-x64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-win32-arm64@2.1.322':
+  '@anthropic-ai/claude-code-win32-arm64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code-win32-x64@2.1.322':
+  '@anthropic-ai/claude-code-win32-x64@2.1.332':
     optional: true
 
-  '@anthropic-ai/claude-code@2.1.322':
+  '@anthropic-ai/claude-code@2.1.332':
     optionalDependencies:
-      '@anthropic-ai/claude-code-darwin-arm64': 2.1.322
-      '@anthropic-ai/claude-code-darwin-x64': 2.1.322
-      '@anthropic-ai/claude-code-linux-arm64': 2.1.322
-      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.322
-      '@anthropic-ai/claude-code-linux-x64': 2.1.322
-      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.322
-      '@anthropic-ai/claude-code-win32-arm64': 2.1.322
-      '@anthropic-ai/claude-code-win32-x64': 2.1.322
+      '@anthropic-ai/claude-code-darwin-arm64': 2.1.332
+      '@anthropic-ai/claude-code-darwin-x64': 2.1.332
+      '@anthropic-ai/claude-code-linux-arm64': 2.1.332
+      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.332
+      '@anthropic-ai/claude-code-linux-x64': 2.1.332
+      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.332
+      '@anthropic-ai/claude-code-win32-arm64': 2.1.332
+      '@anthropic-ai/claude-code-win32-x64': 2.1.332
 
   '@changesets/apply-release-plan@8.1.1':
     dependencies:
@@ -1069,25 +1069,25 @@ snapshots:
       punycode.js: 2.3.1
       uc.micro: 3.0.0
 
-  markdownlint-cli2-formatter-default@0.0.6(markdownlint-cli2@0.24.1):
+  markdownlint-cli2-formatter-default@0.0.6(markdownlint-cli2@0.24.2):
     dependencies:
-      markdownlint-cli2: 0.24.1
+      markdownlint-cli2: 0.24.2
 
-  markdownlint-cli2@0.24.1:
+  markdownlint-cli2@0.24.2:
     dependencies:
       globby: 16.2.4
       js-yaml: 5.5.0
       jsonc-parser: 3.3.1
       jsonpointer: 5.0.1
       markdown-it: 15.0.3
-      markdownlint: 0.42.1
-      markdownlint-cli2-formatter-default: 0.0.6(markdownlint-cli2@0.24.1)
+      markdownlint: 0.42.2
+      markdownlint-cli2-formatter-default: 0.0.6(markdownlint-cli2@0.24.2)
       micromatch: 4.0.8
       smol-toml: 1.9.1
     transitivePeerDependencies:
       - supports-color
 
-  markdownlint@0.42.1:
+  markdownlint@0.42.2:
     dependencies:
       micromark: 4.0.3
       micromark-core-commonmark: 2.0.4
@@ -1335,7 +1335,7 @@ snapshots:
 
   sisteransi@1.0.5: {}
 
-  skills@1.8.1:
+  skills@1.9.0:
     dependencies:
       nostics: 1.3.0
       tar: 7.5.22
