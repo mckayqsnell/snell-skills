@@ -114,7 +114,12 @@ export function pickEncoder({ height = 1080, fps = 30, want = process.env.EDIT_V
     try {
       run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=${fps}:d=1`, ...encoderArgs(name, height, fps), '-f', 'null', '-'], { timeout: 60000 });
       return { name, args: encoderArgs(name, height, fps), tried };
-    } catch (e) { tried.push(`${name}: ${String(e.stderr || e.message).trim().split('\n').pop().slice(0, 120)}`); }
+    } catch (e) {
+      const lines = String(e.stderr || e.message).trim().split('\n');
+      // the line that says why (no driver, no device), not ffmpeg's closing summary
+      const why = lines.find((l) => /cannot|could not|failed|error|not (?:found|supported|available)|no (?:device|capable)/i.test(l) && !/Nothing was written/.test(l)) || lines.pop();
+      tried.push(`${name}: ${why.replace(/^\[[^\]]*\]\s*/, '').slice(0, 120)}`);
+    }
   }
   throw new Error(`no H.264 encoder works here (${tried.join('; ')}): the ffmpeg build needs libx264`);
 }
