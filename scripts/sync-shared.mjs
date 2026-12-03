@@ -101,7 +101,7 @@ async function stale(dir, want, have) {
     if (want.has(rel) || rel.startsWith("kit/") || !/\.(md|mjs|js)$/.test(rel)) continue;
     if (MARKER.test(await firstLine(join(dir, rel)))) out.push(rel);
   }
-  return out;
+  return out.sort();
 }
 
 // Write one file so a reader never sees half of it: a temp file next to it, then a rename.
@@ -148,6 +148,7 @@ export async function run(argv, { root: rootIn, log: logIn } = {}) {
     for (const [rel, { dir, want }] of skills) {
       const have = await snapshot(dir);
       const diff = compare(want, new Map([...have].filter(([f]) => want.has(f))));
+      for (const list of [diff.added, diff.changed]) list.sort();
       const gone = await stale(dir, want, have);
       if (diff.same && !gone.length) {
         if (want.size) log.info(`✅ ${rel} is up to date (${want.size} shared files)`);
