@@ -34,5 +34,5 @@ const page = await browser.newPage({ viewport: { width: cols * (w + 4) + 4, heig
 await page.setContent(html); await page.waitForTimeout(200);
 await page.screenshot({ path: out, fullPage: true });
 } finally { await browser.close(); }
-fs.rmSync(dir, { recursive: true, force: true });
+fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 console.log(out);

@@ -128,7 +128,8 @@ ${dropped.length ? `<details><summary><b>Left out</b> (${dropped.length} phrases
   console.log(JSON.stringify({ page: path.join(ROOT, 'cut', 'plan.html'), pieces: snapped.length, duration, flagged }));
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Real paths on both sides: a drive letter's case, a junction or a subst drive must not make the script do nothing.
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const [cmd, ...rest] = process.argv.slice(2);
   try {

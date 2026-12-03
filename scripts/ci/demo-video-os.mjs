@@ -40,14 +40,20 @@ if (process.argv.includes('--want')) {
   if (wrong.length) { bad++; console.error(`❌ this machine: ${wrong.join('; ')}`); } else console.log(`✅ this machine: ${r.machine.label} → ${r.read}, ready`);
 }
 // tool-path.mjs: the folders winget, npm and a hand-unzipped ffmpeg use are added once, after what is already there.
-const { extraDirs, withExtraDirs } = await import(pathToFileURL(path.join(skill, 'scripts/tool-path.mjs')).href);
+const { extraDirs, withExtraDirs, registryPath } = await import(pathToFileURL(path.join(skill, 'scripts/tool-path.mjs')).href);
 {
   const env = { LOCALAPPDATA: 'L', APPDATA: 'A', ProgramFiles: 'P' };
-  const real = new Set([path.join('L', 'Microsoft', 'WinGet', 'Links'), path.join('L', 'ffmpeg', 'ffmpeg-8.0-essentials_build', 'bin'), path.join('A', 'npm')]);
-  const got = extraDirs(env, (p) => real.has(p), (p) => (p === path.join('L', 'ffmpeg') ? ['ffmpeg-8.0-essentials_build'] : []));
+  const pkg = path.join('L', 'Microsoft', 'WinGet', 'Packages');
+  const ffPkg = path.join(pkg, 'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe', 'ffmpeg-8.0-full_build', 'bin');
+  const real = new Set([path.join('L', 'Microsoft', 'WinGet', 'Links'), path.join('L', 'ffmpeg', 'ffmpeg-8.0-essentials_build', 'bin'), path.join('A', 'npm'), ffPkg]);
+  const lists = { [path.join('L', 'ffmpeg')]: ['ffmpeg-8.0-essentials_build'], [pkg]: ['Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe', 'Other.Tool_x'], [path.join(pkg, 'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe')]: ['ffmpeg-8.0-full_build'] };
+  const got = extraDirs(env, (p) => real.has(p), (p) => { if (lists[p]) return lists[p]; throw new Error('ENOENT'); });
   const joined = withExtraDirs(`C:\\Windows;${path.join('A', 'npm').toUpperCase()}`, got);
-  const ok = got.length === 3 && joined.startsWith('C:\\Windows;') && joined.split(';').length === 4;
-  if (!ok) { bad++; console.error(`❌ tool-path: got ${JSON.stringify(got)} → ${joined}`); } else console.log('✅ tool-path adds winget, npm and unzipped-ffmpeg folders once');
+  const ok = got.length === 4 && got.includes(ffPkg) && joined.startsWith('C:\\Windows;') && joined.split(';').length === 5;
+  if (!ok) { bad++; console.error(`❌ tool-path: got ${JSON.stringify(got)} → ${joined}`); } else console.log('✅ tool-path adds winget (links and package), npm and unzipped-ffmpeg folders once');
+  const reg = { 'HKCU\\Environment': '\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    %USERPROFILE%\\bin;C:\\Tools;\r\n' };
+  const rp = registryPath({ USERPROFILE: 'C:\\Users\\Ann Lee' }, (k) => { if (reg[k]) return reg[k]; throw new Error('no value'); });
+  if (rp.join('|') !== 'C:\\Users\\Ann Lee\\bin|C:\\Tools') { bad++; console.error(`❌ registryPath: ${JSON.stringify(rp)}`); } else console.log('✅ registryPath reads the user PATH and expands %VARS%');
 }
 // Recorded mode drives no app: its check must never ask for Playwright or a browser.
 const rec = await checkSetup({ recorded: true });

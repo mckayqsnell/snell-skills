@@ -43,7 +43,7 @@ function fixFor(what, m, pwDir) {
   const sudo = m.root ? '' : 'sudo ';
   if (what === 'ffmpeg') {
     if (m.os === 'macos') return 'brew install ffmpeg';
-    if (m.os === 'windows') return 'winget install -e --id Gyan.FFmpeg --scope user --accept-source-agreements --accept-package-agreements   (no admin needed; the scripts find it right away, no restart)';
+    if (m.os === 'windows') return 'winget install -e --id Gyan.FFmpeg --scope user --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity   (no admin needed; the scripts find it right away, no restart)';
     return { apt: `${sudo}apt-get install -y ffmpeg`, dnf: `${sudo}dnf swap -y ffmpeg-free ffmpeg --allowerasing   (after enabling RPM Fusion free: Fedora's own ffmpeg-free has no libx264)`, pacman: `${sudo}pacman -S ffmpeg`, zypper: `${sudo}zypper install ffmpeg`, apk: `${sudo}apk add ffmpeg` }[m.pkg] || 'install ffmpeg with the system package manager';
   }
   if (what === 'playwright') return 'npm install -g @playwright/cli';

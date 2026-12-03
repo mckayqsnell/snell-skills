@@ -211,5 +211,6 @@ function main() {
   console.log(JSON.stringify({ out, duration, rendered: +real.toFixed(3), fps, pieces: report.length, flagged: report.filter((r) => r.notes).map((r) => ({ n: r.n, notes: r.notes })) }, null, 1));
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Real paths on both sides: a drive letter's case, a junction or a subst drive must not make the script do nothing.
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) { try { main(); } catch (e) { console.error(`edl: ${e.message}`); process.exit(1); } }

@@ -63,7 +63,7 @@ for (const rel of scratch) {
   // compare real paths, so a symlinked folder can't lead outside the workspace
   const real = path.join(fs.realpathSync(path.dirname(p)), path.basename(p));
   if (!real.startsWith(ROOT + path.sep)) { left.push(rel); continue; }
-  if (!dry) fs.rmSync(p, { recursive: true, force: true });
+  if (!dry) fs.rmSync(p, { recursive: true, force: true, maxRetries: 5 });
   done.push(`deleted ${rel}`);
 }
 if (!dry) fs.rmSync(LIST, { force: true });

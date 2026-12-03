@@ -109,7 +109,8 @@ label{display:grid;gap:2px;color:var(--soft);font-size:.9rem}audio{width:100%}</
   return { page: path.join(dir, 'index.html'), packs: Object.keys(packs).length, fetched };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Real paths on both sides: a drive letter's case, a junction or a subst drive must not make the script do nothing.
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const [cmd, arg] = process.argv.slice(2);
   try {

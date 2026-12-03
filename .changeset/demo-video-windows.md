@@ -13,3 +13,9 @@
 - the ffmpeg frame list uses bare file names, so Windows drive letters and backslashes never reach it;
 - `platforms/web.md` says how the page size is pinned, and to record from the page `launch()` returns;
 - the setup table gives the Windows install for ffmpeg (`winget install Gyan.FFmpeg`) and the Playwright install command, and says to quote paths with spaces.
+- tools installed a moment ago work without a restart: the scripts read the PATH Windows has now and also look in winget's own package folder (where ffmpeg goes on a laptop without admin rights), npm's global folder and an ffmpeg unzipped into `%LOCALAPPDATA%\ffmpeg`;
+- the winget lines accept the first-run terms and never stop for a prompt; Node's line warns it needs an admin OK (IT may have to install it);
+- on Windows, transcribing uses HyperFrames' Parakeet model (whisper there would be built from source), and the check says when it is missing; Kokoro's venv uses Windows' `Scripts\python.exe` and gets setup lines off a Mac;
+- `os/windows.md` covers PowerShell only (offers Git for Windows, `npm.cmd`, `Invoke-Item`), installing the plugin with `/plugin`, and keeping the workspace out of OneDrive, which `setup.mjs` now warns about; `setup.mjs` also expands a leading `~`;
+- deletes retry when Windows briefly holds a file, and each script knows it was run directly even through a junction or a drive letter in other case;
+- takes no longer fail now and then with "Invalid data found when processing input": screencast frames can arrive out of order, so the recorder sorts them before writing the ffmpeg list.

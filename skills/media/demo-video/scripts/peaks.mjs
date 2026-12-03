@@ -20,7 +20,7 @@ try {
   { cwd: dir }); // a bare file name: no path goes into the filter graph, so no escaping is needed
   out = fs.readFileSync(file, 'utf8');
 } finally {
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }
 const ts = [...out.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1]) + Number(start));
 const ys = [...out.matchAll(/YAVG=([\d.]+)/g)].map((m) => Number(m[1]));

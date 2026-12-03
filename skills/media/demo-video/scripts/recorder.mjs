@@ -109,7 +109,7 @@ export function createRecorder(page, { outDir, engine = 'auto', maxWidth = 3200,
 
   async function start(name) {
     const dir = path.join(outDir, `${name}.frames`);
-    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); fs.mkdirSync(dir, { recursive: true });
     clip = { name, dir, frames: [], events: [], writes: [] };
     const want = engine === 'auto' ? (page.screencast?.start ? 'official' : 'cdp') : engine;
     if (want === 'official') {
@@ -168,7 +168,7 @@ export function createRecorder(page, { outDir, engine = 'auto', maxWidth = 3200,
       events: c.events.map((e) => ({ ...e, t: +((e.at - t0) / 1000).toFixed(3), at: undefined })),
     };
     fs.writeFileSync(path.join(outDir, `${c.name}.events.json`), JSON.stringify(meta, null, 1));
-    fs.rmSync(c.dir, { recursive: true, force: true });
+    fs.rmSync(c.dir, { recursive: true, force: true, maxRetries: 5 });
     return meta;
   }
 

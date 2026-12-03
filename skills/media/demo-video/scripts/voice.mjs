@@ -43,7 +43,8 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 // --- Where things live ---
 export function pythonPath(env = process.env) {
   if (env.DEMO_VOICE_PYTHON) return env.DEMO_VOICE_PYTHON;
-  const p = path.join(HOME, '.cache', 'snell-skills', 'mlx-audio', '.venv', 'bin', 'python');
+  const venv = path.join(HOME, '.cache', 'snell-skills', 'mlx-audio', '.venv');
+  const p = process.platform === 'win32' ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python');
   return fs.existsSync(p) ? p : null;
 }
 function hfCache(env = process.env) {
@@ -114,20 +115,29 @@ function finish(src, out) {
   fs.rmSync(tmp, { force: true });
   return probeSeconds(out);
 }
+// Whether HyperFrames' Parakeet model is downloaded. On Windows it is the only engine that works out of the box:
+// whisper.cpp would be built from source there (CMake and Visual Studio's C++ tools).
+export function parakeetInstalled() {
+  try { return JSON.parse(String(hf(['models', 'list', '--json']))).models.some((m) => m.engine === 'parakeet' && m.installed); } catch { return false; }
+}
+export const PARAKEET_FIX = 'npx hyperframes models install parakeet   (one time, about 640 MB; ask the user first)';
+
 // Word times for any audio or video file, through HyperFrames transcribe (16 kHz mono first: what both of its
 // engines want, and a much smaller file). transcribe.last holds the engine and model that heard it.
 export function transcribe(file) {
+  const win = process.platform === 'win32';
+  if (win && !parakeetInstalled()) throw new Error(`transcribe needs HyperFrames' Parakeet model on Windows: ${PARAKEET_FIX}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-words-'));
   try {
     run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '16000', path.join(dir, 'a.wav')]);
-    const out = String(hf(['transcribe', 'a.wav', '--json', '-d', '.'], { cwd: dir }) || '');
+    const out = String(hf(['transcribe', 'a.wav', '--json', '-d', '.', ...(win ? ['--engine', 'parakeet'] : [])], { cwd: dir }) || '');
     const done = out.split('\n').filter((l) => l.startsWith('{"ok"')).map((l) => JSON.parse(l)).pop();
     transcribe.last = done ? { engine: done.engine, model: done.model } : {};
     const words = readJson(path.join(dir, 'transcript.json'));
     return words.map((w) => ({ text: w.text, start: w.start, end: w.end }));
   } catch (e) {
     throw new Error(`transcribe failed (${String(e.stderr || e.message).split('\n').slice(-3).join(' ')}); check HyperFrames' transcribe works`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
 }
 
 // --- Providers: each makes raw wavs for [{name, text, seed}] into dir ---
@@ -223,11 +233,19 @@ async function check() {
     fish: { ok: mac && mlxOk && ramGb >= 32, cached: cached(MODELS.fish.id), download_gb: MODELS.fish.gb, ram_gb: MODELS.fish.ram, license: MODELS.fish.license },
     elevenlabs: { ok: Boolean(elevenKey()), note: 'the key is never shown, only whether there is one' },
   };
+  // Every voice line is checked by transcribing it, so the transcriber counts too.
+  const win = process.platform === 'win32';
+  out.transcriber = win ? { ok: parakeetInstalled(), engine: 'parakeet', fix: PARAKEET_FIX } : { ok: true, engine: 'auto (Parakeet if installed, else whisper)' };
   if (!mac) { out.ming.why = 'needs an Apple Silicon Mac'; out.fish.why = 'needs an Apple Silicon Mac'; }
-  else if (!mlxOk) {
-    const venv = path.join('~', '.cache', 'snell-skills', 'mlx-audio', '.venv');
-    out.setup = [`uv venv --python 3.12 ${venv}`, `uv pip install --python ${venv}/bin/python mlx-audio==0.6.8 soundfile kokoro-onnx`];
+  const venv = path.join('~', '.cache', 'snell-skills', 'mlx-audio', '.venv');
+  const vpy = win ? `${venv}\\Scripts\\python.exe` : `${venv}/bin/python`;
+  if (mac && !mlxOk) {
+    out.setup = [`uv venv --python 3.12 ${venv}`, `uv pip install --python ${vpy} mlx-audio==0.6.8 soundfile kokoro-onnx`];
     out.setup_note = 'Ask the user first. About 1 GB of Python packages; each model downloads on first use (sizes above). An existing mlx-audio venv works too: set DEMO_VOICE_PYTHON to its python.';
+  } else if (!mac && !kokoroOk) {
+    out.setup = [...(win ? ['winget install -e --id astral-sh.uv --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity   (if uv is missing)'] : []),
+      `uv venv --python 3.12 ${venv}`, `uv pip install --python ${vpy} soundfile kokoro-onnx`];
+    out.setup_note = 'Only for Kokoro. Ask the user first: about 200 MB of Python packages, plus about 330 MB of voice model on first use.';
   }
   if (!out.elevenlabs.ok) out.elevenlabs.why = 'no key: set ELEVENLABS_API_KEY, or put it in ~/.config/snell-skills/local.env';
   if (mac && ramGb < 32) out.fish.why = `needs 32 GB of memory; this Mac has ${ramGb}`;
@@ -258,7 +276,7 @@ async function samples(provider, list, text) {
     made.push({ provider, voice: j.voice, file: `samples/${j.name}.wav`, seconds: +sec.toFixed(2) });
     console.log(JSON.stringify(made.at(-1)));
   }
-  fs.rmSync(path.join(dir, 'raw'), { recursive: true, force: true });
+  fs.rmSync(path.join(dir, 'raw'), { recursive: true, force: true, maxRetries: 5 });
   const index = path.join(ROOT, 'voice', 'samples.json');
   const all = [...(fs.existsSync(index) ? readJson(index) : []).filter((s) => !made.some((m) => m.file === s.file)), ...made];
   fs.writeFileSync(index, JSON.stringify(all, null, 1) + '\n');
@@ -383,7 +401,8 @@ function place(track) {
     ...(short.length ? { next: 'give each short line more room: hold its beat longer (a freeze "t~hold" or a slower span in the cut), or shorten the line; then make and place again' } : {}) }, null, 1));
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Real paths on both sides: a drive letter's case, a junction or a subst drive must not make the script do nothing.
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const cmd = process.argv[2];
   try {
