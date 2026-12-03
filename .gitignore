@@ -8,7 +8,6 @@ local.env
 node_modules/
 
 # Browser-automation scratch folders
-.playwright-mcp/
 .playwright-cli/
 
 # Beta house-style kit: shared by hand, not committed

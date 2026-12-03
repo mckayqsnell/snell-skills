@@ -15,12 +15,14 @@ Playwright and `playwright-cli` ship recording features often. Before you write 
 
 | Job | Tool | Why |
 |---|---|---|
-| Explore: find features, read the page, try a flow, get locators | Playwright MCP (`browser_snapshot`, `browser_click`, …) or `playwright-cli` (`open`, `snapshot`, `click e12`) | Fast to poke at; snapshots give roles and names for locators. Use whichever is loaded; both are fine. |
-| Look at a screen | `browser_take_screenshot` or `playwright-cli screenshot` | To judge the look and pick zoom targets. |
-| Record the real takes | `recorder/scenes.mjs` (Node, `recorder.mjs`) | Exact timing, 3200 px frames at 60 fps, and the event log the edit needs. The MCP and CLI can't give you the log. |
+| Explore: find features, read the page, try a flow, get locators | `playwright-cli` (`open`, `snapshot`, `click e12`) | Fast to poke at, headless; snapshots give roles and names for locators. |
+| Look at a screen | `playwright-cli screenshot --filename=<workspace>/look/<name>.png`, then read the file | To judge the look and pick zoom targets. |
+| Record the real takes | `recorder/scenes.mjs` (Node, `recorder.mjs`) | Exact timing, 3200 px frames at 60 fps, and the event log the edit needs. `playwright-cli video-start` can't give you the log. |
 | Quick mode take | `playwright-cli run-code --filename take.js` or a Node script | Playwright's own cursor and cards; see `../references/quick.md`. |
 
-Run every browser headless. Keep one browser open at a time.
+**Headless, always.** Every browser here runs headless: `playwright-cli` by default, and `launch()` in `recorder.mjs` by default (`headless: true`). Never pass `--headed` or `headless: false`, and never open `playwright-cli show` or a trace viewer, unless the user asks to watch. A window that pops up takes the user's focus and mouse. Keep one browser open at a time.
+
+> **Side note: agents without a terminal.** This skill is written for terminal agents (Claude Code, Codex). The recorder needs Node, so with no shell there is no full take. Explore with your app's own browser instead: the Claude Code desktop app's Browser pane, or the Codex desktop app's in-app browser (local pages only). Claude Code on the web has a shell and Chrome for Testing at `$CHROME_PATH`: point `playwright-cli` at it with `PLAYWRIGHT_MCP_EXECUTABLE_PATH="$CHROME_PATH"`. Skip the Playwright MCP everywhere: its stock setup opens a visible Chrome.
 
 A dev server on self-signed HTTPS: headless `playwright-cli open` needs `--config=<workspace>/cli.json` with `{"browser":{"contextOptions":{"ignoreHTTPSErrors":true}}}` (keep it in the workspace, never in the app's repo). Or explore with a short Node script that calls recorder's `launch()`: it ignores certificate errors only for a local `APP_URL` (localhost, 127.0.0.1, `*.test`); pass `ignoreHTTPSErrors: true` for another self-signed host you trust. Some composers ignore `fill` then `press Enter`; type with key presses as a person would.
 
@@ -30,7 +32,28 @@ In this order:
 
 1. **The app's own test login:** a test-login route, a seed or reset command, fixture users (search the repo for `test-login`, `seed`, `fixtures`, `reset`, `.env.example`). Put the reset at the top of each scene, so every take starts the same.
 2. **A saved sign-in:** sign in once with `playwright-cli`, then `state-save <workspace>/auth.json` with the full path (never into the app's repo), and pass it to `launch({ storageState: … })`. Add it to the run's scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`): it holds live cookies.
-3. **The user's own Chrome** (the Playwright Extension) only when the app needs their real sign-in and nothing above works. `playwright-cli attach --extension` reads the token from `PLAYWRIGHT_MCP_EXTENSION_TOKEN`; never print it or write it to a file. Use it to explore and to save a sign-in state, then record headless from that state.
+3. **The user's own sign-in, borrowed once** through the Playwright Extension, only when the app needs their real account and nothing above works. Tell the user first, in one line: "I'll attach to your Chrome for a few seconds to copy this app's sign-in; Chrome may come to the front." Then save **only this app's** sign-in and record headless from it:
+
+   ```bash
+   cat > <workspace>/app-state.js <<'EOF'
+   async page => {
+     const url = page.url(), origin = new URL(url).origin;
+     return {
+       cookies: await page.context().cookies([url, origin + '/']),
+       origins: [{ origin, localStorage: await page.evaluate(() => Object.entries(localStorage).map(([name, value]) => ({ name, value }))) }],
+     };
+   }
+   EOF
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat ~/.config/playwright/extension-token 2>/dev/null)}" \
+     playwright-cli attach --extension=chrome --session=demo-real   # ledger: session demo-real
+   playwright-cli -s=demo-real tab-new "<app url>"   # your own tab; note its index from tab-list
+   (umask 077; playwright-cli -s=demo-real --raw run-code --filename=<workspace>/app-state.js > <workspace>/auth.json)   # ledger: auth.json
+   playwright-cli -s=demo-real tab-close <index>
+   playwright-cli -s=demo-real close           # ends the attach and its tab group
+   node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' <workspace>/auth.json
+   ```
+
+   Pass `<workspace>/auth.json` to `launch({ storageState: … })` and add it to the scratch list (`node recorder/cleanup.mjs --add-scratch auth.json`). The printed origin must be the app's; if it is another site's sign-in page, stop and ask. **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows. Never run plain `state-save` while attached: it writes every cookie in the user's Chrome to disk. sessionStorage and IndexedDB don't carry over: if the app comes up signed out, stop and ask the user.
 
 ## Launch settings
 
@@ -64,6 +87,6 @@ In this order:
 ## Clean up
 
 - `scenes.mjs` closes its browser in a `finally`, so a failed take leaves nothing running.
-- Explore with named `playwright-cli` sessions (`-s=demo-explore`), log each one (`node recorder/cleanup.mjs --add-session demo-explore`), and close them when you're done. With the MCP, call `browser_close`.
+- Explore with named `playwright-cli` sessions (`-s=demo-explore`), log each one (`node recorder/cleanup.mjs --add-session demo-explore`), and close them when you're done.
 - Each `playwright-cli attach --extension` opens a tab in a "Playwright" tab group in the user's Chrome. Close every tab you opened there (`playwright-cli tab-list`, then `tab-close <n>`) before you finish. Leave the user's own tabs alone.
-- Delete `.playwright-cli/` and `.playwright-mcp/` folders you created in the app's repo.
+- Delete `.playwright-cli/` folders you created in the app's repo.

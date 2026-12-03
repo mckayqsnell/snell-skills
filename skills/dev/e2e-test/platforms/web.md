@@ -2,16 +2,15 @@
 
 How to run steps 5 and 8 of the e2e-test skill on anything with a page. Commands are for `playwright-cli` 0.1 / Playwright 1.64; run `playwright-cli --help <command>` when one does not behave as written here.
 
-## Pick the tool
+## The tool
 
-Two tools drive the same Playwright engine. Use both freely, but **one browser at a time**: each holds its own Chromium in memory.
+Drive the browser with `playwright-cli`. It saves screenshots straight to a file you name. It has emulation commands (dark, reduced motion, offline), `requests` / `response-body`, `route` mocks, tracing, video, and `run-code` for anything else. Every action prints the Playwright code it ran, ready for a spec.
 
-| Tool | Best for | Watch out |
-|---|---|---|
-| `playwright-cli` (shell) | Most of the run. Headless by default. Screenshots straight to a file you name, emulation commands (dark, reduced motion, offline), `requests` / `response-body`, `route` mocks, tracing, video, `run-code` for anything else. Every action prints the Playwright code it ran, ready for a spec. | It writes a `.playwright-cli/` folder (snapshots, logs) into the folder you run it from. Run it from a scratch folder, never the project root. |
-| Playwright MCP (`browser_*` tools) | Quick looks inside the tool loop: `browser_snapshot`, `browser_take_screenshot` returns the image to you directly, `browser_console_messages`, `browser_network_requests`. | The stock plugin config starts a **visible** browser. Check its args (`claude mcp get playwright`, or the plugin's `.mcp.json`) for `--headless`. Without it, use `playwright-cli` unless the user wants to watch. It writes `.playwright-mcp/` in the working folder. |
+**Headless, always.** `playwright-cli open` is headless by default: keep it that way. Never pass `--headed`. Never run `playwright-cli show`, `npx playwright show-trace` or `show-report`. Run the project's suite without `--headed`, `--ui` or a plain `--debug`. Each of these opens a window that takes the user's focus and mouse. Only the user saying "let me watch" changes this.
 
-If `playwright-cli` is not on the PATH, try `npx --no-install playwright cli`. Installing either tool or a browser needs the user's yes.
+`playwright-cli` writes a `.playwright-cli/` folder (snapshots, logs) into the folder you run it from, so run it from a scratch folder, never the project root. That also keeps it from reading a project's `.playwright/cli.config.json`. If it is not on the PATH, try `npx --no-install playwright cli`. Installing it or a browser needs the user's yes.
+
+> **Side note: agents without a terminal.** This skill is written for terminal agents (Claude Code, Codex). With no shell, use your app's own browser: the Claude Code desktop app's Browser pane, or the Codex desktop app's in-app browser (local pages only). Claude Code on the web has a shell and Chrome for Testing at `$CHROME_PATH`: use `playwright-cli` there, pointed at it with `PLAYWRIGHT_MCP_EXECUTABLE_PATH="$CHROME_PATH"`. Skip the Playwright MCP everywhere: its stock setup opens a visible Chrome.
 
 ## Set up
 
@@ -30,8 +29,33 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
 
 **Signing in**, best first:
 
-1. A test login URL or seed user from the project (README, seed files, `.env.example`). Visit it, then `playwright-cli -s=e2e state-save "$SCRATCH/auth.json"` so later sessions start signed in with `state-load`. Never `state-save` in a session attached to the user's own Chrome: it writes their real cookies to disk.
-2. **The user's real Chrome**, only when the app needs their real sign-in and there is no test login: `playwright-cli attach --extension=chrome --session=e2e-real`. It needs the Playwright Extension and reads its token from `PLAYWRIGHT_MCP_EXTENSION_TOKEN`; never print, echo or save that token. You are now in the user's own browser: open your own tab with `tab-new`, write down its index, and touch no other tab. Each attach leaves a "Playwright · playwright-cli" tab group in their Chrome; step 8 closes it.
+1. A test login URL or seed user from the project (README, seed files, `.env.example`). Visit it, then `playwright-cli -s=e2e state-save "$SCRATCH/auth.json"` so later sessions start signed in with `state-load`.
+2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login. Tell the user first, in one line: "I'll attach to your Chrome for a few seconds to copy this app's sign-in; Chrome may come to the front." This is the one step that touches a visible browser. Then:
+
+   ```bash
+   cat > "$SCRATCH"/app-state.js <<'EOF'
+   async page => {
+     const url = page.url(), origin = new URL(url).origin;
+     return {
+       cookies: await page.context().cookies([url, origin + '/']),
+       origins: [{ origin, localStorage: await page.evaluate(() => Object.entries(localStorage).map(([name, value]) => ({ name, value }))) }],
+     };
+   }
+   EOF
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat ~/.config/playwright/extension-token 2>/dev/null)}" \
+     playwright-cli attach --extension=chrome --session=e2e-real   # ledger: session e2e-real
+   playwright-cli -s=e2e-real tab-new "http://localhost:3000"   # your own tab; note its index from tab-list
+   (umask 077; playwright-cli -s=e2e-real --raw run-code --filename="$SCRATCH"/app-state.js > "$SCRATCH"/auth.json)   # ledger: auth.json
+   playwright-cli -s=e2e-real tab-close <index>
+   playwright-cli -s=e2e-real close           # ends the attach and its tab group
+   node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' "$SCRATCH"/auth.json
+   playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto http://localhost:3000
+   ```
+
+   - **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows.
+   - **Save only this app.** The script saves just the cookies sent to the app's URL and that origin's localStorage. Check that the origin the `node` line prints is the app's: if the tab landed on a sign-in page on another site, the user is not signed in, so stop and ask. Never run plain `state-save` in the attached session: it writes every cookie in the user's Chrome to disk. If the app's API is on another host, add its URL to the `cookies([...])` list.
+   - **Keep it short.** You are in the user's own Chrome: touch only the tab you opened, and close it and the attach as soon as the file is written.
+   - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. If the app is still signed out after `state-load`, stop and ask the user for a test login, or for a yes to test in their visible Chrome.
 
 Never type a real password. If neither way works, ask the user.
 
@@ -148,12 +172,11 @@ When the project has `playwright.config.*` and the user said yes:
 ```bash
 cd "$SCRATCH"                                # sessions belong to this folder
 playwright-cli -s=e2e close                  # each session you opened, by name
-playwright-cli -s=e2e-real tab-close <index> # the user's Chrome: only the tabs you opened
-playwright-cli -s=e2e-real close             # ends the attach and its tab group
+# if an attach to the user's Chrome is still open (signing in closes it): tab-close <your index>, then close
 playwright-cli list                          # none of your session names left
 ps aux | grep cliDaemon | grep -v grep       # no daemon left with your session names
 kill <pid of each server you started>
 rm -rf "$SCRATCH"                            # after moving the report and its shots out
 ```
 
-`close-all` and `kill-all` end every session in that folder or on the machine, other agents' too: use them only when you know every session there is yours. If you used the MCP, call `browser_close` and delete the `.playwright-mcp/` folder it made. Check that neither `.playwright-cli/` nor `.playwright-mcp/` is left in the project: `git status --short` should show only the files the session meant to change.
+`close-all` and `kill-all` end every session in that folder or on the machine, other agents' too: use them only when you know every session there is yours. Delete `auth.json` with the scratch folder: it holds live cookies. Check that no `.playwright-cli/` folder is left in the project: `git status --short` should show only the files the session meant to change.
