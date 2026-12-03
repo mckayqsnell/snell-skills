@@ -24,7 +24,7 @@ Before any check or install, line up with the user, like a good producer: one me
 - **What do we start from?**
   - Nothing yet: you record the app yourself, hands-free (suggest this for an app you can run).
   - A recording the user made of the app, talking it through, to turn into a short demo: **recorded mode**.
-  - Long footage to edit: over about 30 minutes in all, or the goal is a tighter long video, chapters or topic clips. That is an editing job: hand it to the `edit-video` skill and stop here.
+  - Long footage to edit: over about 30 minutes in all, or the goal is a tighter long video, chapters or topic clips. That is an editing job: hand it to the `edit-video` skill with the answers so far, and stop here.
 - **What is it for, and who watches?** One sentence on what they should think or do at the end; it becomes the goal line in `SPEC.md`.
 - **How long?** Suggest one from the app (step 3, "Length") or from the takes.
 - **The feel:** polished, with zooms, cards and sound (**Full** mode, HyperFrames), or plain and fast (**Quick** mode: simple cards and captions; no plugin). This decides which tools step 2 checks.

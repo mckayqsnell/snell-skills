@@ -11,36 +11,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { snap, layout, takeFile, sentenceEnd, audioQuiet } from './edl.mjs';
+import { snap, layout, takeFile, audioQuiet } from './edl.mjs';
+import { phrases, LONG } from './phrases.mjs';
 import { esc } from './voice.mjs';
 import { transcribe } from './transcribe.mjs';
 
+export { phrases };
+
 const ROOT = process.cwd();
-const PHRASE = 0.4; const LONG = 1.5;
-const FILLERS = new Set(['um', 'uh', 'umm', 'uhh', 'erm', 'er', 'hmm', 'mm']);
-// what people say to mark a retake while recording
-const REDO = /\b(cut that|scratch that|let me (?:do|start) that (?:again|over)|start (?:that )?over|take two)\b/i;
+// Phrases, fillers and redos: phrases.mjs (shared with edit-video).
 
 export function takes(root = ROOT) {
   const dir = path.join(root, 'raw');
   return fs.existsSync(dir) ? [...new Set(fs.readdirSync(dir).filter((f) => /\.(mp4|mov|mkv|webm)$/i.test(f) && !/\.cam\.mp4$/i.test(f)).map((f) => f.replace(/\.[^.]+$/, '')))].sort() : [];
-}
-
-// Words into phrases: a new one after every sentence end and every pause of PHRASE s or more.
-export function phrases(words) {
-  const out = []; let cur = null;
-  words.forEach((w, i) => {
-    const gap = i ? w.start - words[i - 1].end : Infinity;
-    if (!cur || gap >= PHRASE || sentenceEnd(words[i - 1].text)) { if (cur) out.push(cur); cur = { start: w.start, end: w.end, words: [], gapBefore: i ? +gap.toFixed(2) : null }; }
-    cur.words.push(w); cur.end = w.end;
-  });
-  if (cur) out.push(cur);
-  return out.map((p) => {
-    const text = p.words.map((w) => w.text).join(' ');
-    const clean = (s) => s.toLowerCase().replace(/[^a-z' ]/g, '');
-    return { start: +p.start.toFixed(2), end: +p.end.toFixed(2), gapBefore: p.gapBefore, text,
-      fillers: p.words.filter((w) => FILLERS.has(clean(w.text))).length, redo: REDO.test(text) };
-  });
 }
 
 function transcribeTakes(list, force) {

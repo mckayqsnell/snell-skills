@@ -7,7 +7,7 @@ Word times for any audio or video file, on this machine. The engine is HyperFram
 
 `scripts/transcribe.mjs` (copied next to the other scripts) does it:
 
-- `transcribe(file)` turns the file into 16 kHz mono (what both engines want, and much smaller), runs the engine, and returns `[{ text, start, end }]` in seconds. `transcribe.last` holds the engine and model that heard it.
+- `transcribe(file)` turns the file into 16 kHz mono (what both engines want, and much smaller), runs the engine, and returns `[{ text, start, end }]` in seconds. `transcribe.last` holds the engine and model that heard it. `transcribe(file, { tmpDir })` keeps its scratch files in `tmpDir` (a work folder) instead of the system's temp folder.
 - `parakeetInstalled()` says whether Parakeet is downloaded; `PARAKEET_FIX` is its install line.
 - `hf(args)` runs any HyperFrames command the same way (the plugin's CLI from `HYPERFRAMES_CLI`, else `npx`).
 

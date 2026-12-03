@@ -1,4 +1,4 @@
-<!-- Synced from shared/common/tools/chrome-signin.md by pnpm run shared: edit it there. -->
+<!-- Synced from shared/browser/tools/chrome-signin.md by pnpm run shared: edit it there. -->
 # Borrow the user's Chrome sign-in
 
 Copies one app's sign-in from the user's own Chrome through the Playwright Extension, so the rest of the run stays headless. `<dir>` is your scratch folder (`playwright-cli.md`).

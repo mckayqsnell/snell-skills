@@ -143,11 +143,12 @@ jobs:
           set -euo pipefail
           bash scripts/check.sh --only changeset
 
-  # demo-video on the three OSes people run it on: check-setup.mjs must name the
-  # right OS file and report ready, the cut test, finding playwright-cli through
-  # its shims (Windows has no `sh`), and a real recorded take at 3200x1800.
+  # demo-video and edit-video on the three OSes people run them on: check-setup.mjs
+  # must name the right OS file and report ready, the cut test, finding
+  # playwright-cli through its shims (Windows has no `sh`), a real recorded take at
+  # 3200x1800, and edit-video end to end on synthetic footage (no browser).
   demo-video:
-    name: demo-video on ${{ matrix.name }}
+    name: demo-video and edit-video on ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -169,13 +170,13 @@ jobs:
           persist-credentials: false
 
       - name: Set up pnpm (version from package.json "packageManager")
-        if: hashFiles('skills/media/demo-video/scripts/*.mjs') != ''
+        if: hashFiles('skills/media/*/scripts/*.mjs') != ''
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
 
       - name: Set up Node.js
-        if: hashFiles('skills/media/demo-video/scripts/*.mjs') != ''
+        if: hashFiles('skills/media/*/scripts/*.mjs') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -192,7 +193,7 @@ jobs:
 
       # The install line os/<os>.md gives, skipped when the runner image has ffmpeg.
       - name: Install ffmpeg
-        if: hashFiles('skills/media/demo-video/scripts/*.mjs') != ''
+        if: hashFiles('skills/media/*/scripts/*.mjs') != ''
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -237,6 +238,17 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/check.sh --only demo-video
+
+      # edit-video: the ffmpeg-only check, then preflight, chunked words (stand-in words,
+      # no transcriber) with a resume, an edit list, a render with chapters, subtitles,
+      # clips and cards, all on a few minutes of testsrc2. Skips when the skill is not there.
+      - name: edit-video end to end on synthetic footage
+        run: |
+          set -euo pipefail
+          if [ -f skills/media/edit-video/scripts/check-setup.mjs ]; then
+            node skills/media/edit-video/scripts/check-setup.mjs --no-browser
+          fi
+          bash scripts/check.sh --only edit-video
 
       # Every shim format (npm -g, pnpm, sh) is read as text; then, from an empty
       # folder, find the Playwright behind pnpm's real shim (as a global install is found).

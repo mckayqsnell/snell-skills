@@ -2,6 +2,7 @@
 // Word times for any audio or video file, on this machine, through HyperFrames' transcribe (tools/transcribe.md).
 //   import { transcribe } from './transcribe.mjs';
 //   transcribe('raw/t1.mov')  ->  [{ text, start, end }, ...] in seconds; transcribe.last = { engine, model }
+//   transcribe(file, { tmpDir })  scratch files go in tmpDir (a work folder) instead of the OS temp folder
 // Also exports hf(args), which runs any HyperFrames CLI command.
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
@@ -24,16 +25,21 @@ export function hf(args, o) {
 
 // Whether HyperFrames' Parakeet model is downloaded. On Windows it is the only engine that works out of the box:
 // whisper.cpp would be built from source there (CMake and Visual Studio's C++ tools).
+// A yes is remembered for this process: a long job transcribes many pieces.
+let parakeetYes = false;
 export function parakeetInstalled() {
-  try { return JSON.parse(String(hf(['models', 'list', '--json']))).models.some((m) => m.engine === 'parakeet' && m.installed); } catch { return false; }
+  if (parakeetYes) return true;
+  try { parakeetYes = JSON.parse(String(hf(['models', 'list', '--json']))).models.some((m) => m.engine === 'parakeet' && m.installed); } catch { return false; }
+  return parakeetYes;
 }
 export const PARAKEET_FIX = 'npx hyperframes models install parakeet   (one time, about 640 MB; ask the user first)';
 
 // 16 kHz mono first: what both of HyperFrames' engines want, and a much smaller file.
-export function transcribe(file) {
+export function transcribe(file, { tmpDir } = {}) {
   const win = process.platform === 'win32';
   if (win && !parakeetInstalled()) throw new Error(`transcribe needs HyperFrames' Parakeet model on Windows: ${PARAKEET_FIX}`);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-words-'));
+  if (tmpDir) fs.mkdirSync(tmpDir, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(tmpDir || os.tmpdir(), 'dv-words-'));
   try {
     run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '16000', path.join(dir, 'a.wav')]);
     const out = String(hf(['transcribe', 'a.wav', '--json', '-d', '.', ...(win ? ['--engine', 'parakeet'] : [])], { cwd: dir }) || '');
