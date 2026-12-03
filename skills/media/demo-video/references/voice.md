@@ -17,8 +17,6 @@ A voice that talks over the demo. Only when the user said yes in SKILL.md step 3
 3. **Set it up** if `check` printed `setup` (the engine's file says what it installs). Ask first and say the sizes.
 4. **Let the user listen.** `node recorder/voice.mjs samples <provider> [voice,voice,...]` makes one line per voice and `voice/samples.html`. Open it for the user, and let them pick by ear.
 
-A new engine: a file in `tts/`, a row here, and a provider in `voice.mjs`.
-
 ## Write the script first
 
 The edit fits the voice, not the other way round. Write `voice/script.json` from the shot list before you cut:
@@ -38,7 +36,7 @@ The edit fits the voice, not the other way round. Write `voice/script.json` from
 
 ## Make, check, place
 
-1. `node recorder/voice.mjs make` makes 2 takes of every line (Kokoro: 1), trims the silence, levels each to −18 LUFS, transcribes it (`../tools/transcribe.md`), and keeps the take that says the words and fits. It writes `assets/voice/<id>.wav` and `<id>.words.json` (word times, for captions). A line with `warn` dropped or swapped words: listen, reword it, or spell it out with `say`, then `make --only <id>`. Whisper sometimes mishears a short line that was fine: if it sounds right in the transcript of the full mix, keep it. Each model loads once per `make` and once per `samples`; checking each take adds about 2–3 s.
+1. `node recorder/voice.mjs make` makes 2 takes of every line (Kokoro: 1), trims the silence, levels each to −18 LUFS, transcribes it (`../tools/transcribe.md`), and keeps the take that says the words and fits. It writes `assets/voice/<id>.wav` and `<id>.words.json` (word times, for captions). A line with `warn` dropped or swapped words: listen, reword it, or spell it out with `say`, then `make --only <id>`. Each model loads once per `make` and once per `samples`; checking each take adds about 2–3 s (8 lines × 2 takes is about 75 s).
 2. After each cut: `node recorder/voice.mjs place <track>` (a card has no cut data: `place title --duration 3`). It puts each line at its time, checks that every line ends 0.25 s before the next starts, and writes `assets/audio/<track>-voice.wav` and `voice/<track>-fit.json`. A line that is `short_by` some seconds needs room: hold its beat longer (a freeze `t~hold`, or a slower span in the cut), or shorten the line. Then make and place again until `fits` is true.
 3. Play `assets/audio/<track>-voice.wav` as an `<audio>` from that scene's start, next to the UI sounds.
 

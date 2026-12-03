@@ -13,7 +13,7 @@ How to explore, sign in to and record a web app. The core steps are in `../SKILL
 
 Keep one browser open at a time. `launch()` in `recorder.mjs` is headless by default: never pass `headless: false`. Explore with named sessions (`-s=demo-explore`) run from the workspace, and log each one: `node recorder/cleanup.mjs --add-session demo-explore`. The recorder needs Node, so an agent with no shell gets no full take.
 
-**What the recorder and Quick mode use** (Playwright 1.64 or newer; check the current docs for anything newer that makes the video better, and note it in `NOTES.md`):
+**What the recorder and Quick mode use** (Playwright 1.64 or newer; note any newer feature you use in `NOTES.md`):
 
 - `page.screencast.start({ onFrame, path, size, fps, quality })`: `onFrame` gets each JPEG frame with its time (what `recorder.mjs` uses; it falls back to raw CDP frames when `page.screencast` is missing); `path` writes a WebM itself.
 - `page.screencast.showActions({ cursor, duration, position, style })`, `showChapter(title, { description, duration })` and `showOverlay(html, { duration })`: Playwright's own cursor (`cursor: 'none' | 'pointer'`, `style: { point, highlight, title }`; `hideActions()` stops it), a full-screen chapter card over a blurred page, and any HTML on top of the page (`pointer-events: none`; dispose it to remove it). Quick mode uses them.

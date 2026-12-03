@@ -3,7 +3,7 @@
 
 Drives a real browser from the shell: `open`, `snapshot` (the page as an accessibility tree with refs like `e15`), `click e15`, `screenshot --filename=…`, `run-code` for the full Playwright API, plus emulation, network, tracing, video and session commands. Every action prints the Playwright code it ran. `playwright-cli --help <command>` shows the installed version's options: check it when a command doesn't behave as written.
 
-**Install** (ask first, latest version: `install.md`): `npm install -g @playwright/cli@latest`, then a browser if none starts: `playwright-cli install-browser chromium`. Not on PATH: try `npx --no-install playwright cli`. Before a run, pull the current docs (context7 `/microsoft/playwright`, or `https://playwright.dev/docs/release-notes`) and use any new feature that helps.
+**Install** (ask first, latest version: `install.md`): `npm install -g @playwright/cli@latest`, then a browser if none starts: `playwright-cli install-browser chromium`. Not on PATH: try `npx --no-install playwright cli`. Docs: context7 `/microsoft/playwright`, or `https://playwright.dev/docs/release-notes`.
 
 ## Headless, always
 

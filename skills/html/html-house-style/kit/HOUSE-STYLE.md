@@ -127,6 +127,6 @@ Don't install a browser on the user's machine without asking. No browser? Read t
 Then, with or without a browser:
 
 - `grep -n '{{' <page>` prints nothing.
-- `node vocab-check.mjs <page> --level <N>` passes, where N is `vocab.level` in `settings.md` (default 80). Fix every `WARN` it prints: more than 8 hover terms, a card with no example, or an old `.vocab` box.
+- `node <this folder>/vocab-check.mjs <page> --level <N>` passes, where N is `vocab.level` in `settings.md` (default 80). Fix every `WARN` it prints: more than 8 hover terms, a card with no example, or an old `.vocab` box.
 
 Found something you can't fix? Say it in one sentence and hand over anyway. Open the page for the user (`open` on Mac, `xdg-open` on Linux, `start` on Windows; no screen: print the path).

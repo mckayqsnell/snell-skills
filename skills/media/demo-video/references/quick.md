@@ -32,7 +32,6 @@ try {
 - `showActions` paces every action by `duration` so its cursor has time to travel. Keep it at 500–800 ms.
 - Use the app's own colors and face in overlays and chapter cards (`showChapter` takes a `styleSheet`).
 - One chapter card per beat at most, and an overlay caption that leaves the action in view.
-- Before you write it, check the current screencast options (`../platforms/web.md`): a newer one may already do what you need.
 
 ## Finish
 

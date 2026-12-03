@@ -5,7 +5,7 @@ Word times for any audio or video file, on this machine. The engine is HyperFram
 
 ## From a script
 
-`scripts/transcribe.mjs` (copied next to the other scripts) does it:
+`../scripts/transcribe.mjs` (copied next to the other scripts) does it:
 
 - `transcribe(file)` turns the file into 16 kHz mono (what both engines want, and much smaller), runs the engine, and returns `[{ text, start, end }]` in seconds. `transcribe.last` holds the engine and model that heard it. `transcribe(file, { tmpDir })` keeps its scratch files in `tmpDir` (a work folder) instead of the system's temp folder.
 - `parakeetInstalled()` says whether Parakeet is downloaded; `PARAKEET_FIX` is its install line.
@@ -24,7 +24,3 @@ By hand: `npx hyperframes transcribe <file>`.
 - Word times drift (0.3–0.8 s is common), so the sound decides where a cut goes: check the levels around an edge (`ffmpeg.md` "Levels").
 - Whisper sometimes mishears a short line that was fine. Judge it against the transcript of the full mix before you redo it.
 - To check speech in a finished video, transcribe the render and read it against the script or plan.
-
-## Another transcriber
-
-Write a file like this one for it, give `transcribe.mjs` a function with the same contract (a file in, `[{ text, start, end }]` out), and change the line in SKILL.md that names the engine.
