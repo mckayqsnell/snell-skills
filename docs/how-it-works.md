@@ -1,10 +1,12 @@
 # How it works
 
-This page explains three things in plain language:
+This page explains, in plain language:
 
 1. How the two install paths differ.
 2. How a changeset turns into a version and a release.
 3. What each safety setting in the GitHub Actions does, and why.
+4. How the html skills share one kit.
+5. How skills share tool notes and scripts (`shared/`).
 
 ---
 
@@ -25,8 +27,7 @@ differ in who does the work and what you get.
   deep, so `skills/tools/to-markdown/` is found. It also reads the
   `"skills"` list in `.claude-plugin/plugin.json`.
 - **What you get.** Skills only. Plugins can also carry commands and
-  hooks, which are a Claude Code idea; this path would skip them. (This
-  repo has none today.)
+  hooks; this path would skip them. (This repo has none today.)
 - **Updates.** None by themselves. You run the command again.
 - **Works with.** Claude Code, Codex, Cursor, OpenCode and about 75 other
   agents.
@@ -44,9 +45,9 @@ differ in who does the work and what you get.
   cache (`~/.claude/plugins/`) and turns it on. The part before `@` is the
   plugin's name; the part after is the marketplace's name.
 - **How it finds nested groups.** By default a plugin only scans
-  `skills/<name>/SKILL.md`, one level. `plugin.json` adds
-  `"skills": ["./skills/html/", "./skills/tools/"]`, which tells it to scan
-  those group folders too. A new group needs a new line there.
+  `skills/<name>/SKILL.md`, one level. The `"skills"` list in `plugin.json`
+  names each group folder (`./skills/html/`, `./skills/media/`, …), which
+  tells it to scan those too. A new group needs a new line there.
 - **What you get.** Every skill, plus any commands or hooks the plugin
   ships (none today). Names get a prefix: `/snell-skills:html-plan`.
 - **Updates.** Claude Code compares the `version` in `plugin.json` with the
@@ -327,7 +328,7 @@ concurrency:
 
 The rest of CI is `scripts/check.sh`, split into parallel jobs: plugin and
 skills (validate, listing, frontmatter, markdownlint), scripts and scrub,
-the kit, the changeset rule, and a demo-video smoke test. The demo-video
+the kit and shared-file syncs, the changeset rule, and a demo-video smoke test. The demo-video
 test runs on Linux, Windows and macOS: `check-setup.mjs` must name that OS's
 setup file and report ready, then it cuts a test clip, reads every kind of
 `playwright-cli` shim, finds Playwright through pnpm's shim (`.cmd` on
@@ -379,4 +380,38 @@ failed, `2` bad arguments or config.
 never touches the real skills. They cover hand edits, extra and missing files,
 a lost executable bit, bad config, links, a failing build and leftovers from
 an interrupted run.
+
+## 5. Shared tool notes and scripts
+
+Some guidance and scripts serve more than one skill: how to install tools,
+`playwright-cli`, ffmpeg, HyperFrames, transcription, the OS setup files, and
+the media helper scripts (`check-setup.mjs`, `tool-path.mjs`,
+`find-playwright.mjs`, `transcribe.mjs`). Like the kit, each skill needs its own
+copy, and a script keeps the copies the same.
+
+**The source.** `shared/<group>/` mirrors a skill folder. `shared/media/os/linux.md`
+is copied to `os/linux.md` in every skill the group lists. The groups and their
+skills are in `shared/sync.config.json`:
+
+- `common`: `tools/install.md` (ask first, install the latest release, read
+  the release notes), `tools/playwright-cli.md` and `tools/chrome-signin.md`. Used by e2e-test and
+  demo-video.
+- `media`: `os/*.md`, `tools/ffmpeg.md`, `tools/hyperframes.md`,
+  `tools/transcribe.md` and the shared scripts. Used by demo-video.
+
+Each third-party tool has its own file in `tools/`, so a skill can swap a tool
+or add a second one by writing one file and changing a line or two in its
+`SKILL.md`.
+
+**The marker.** Every shared file starts with one line, `Synced from
+shared/<group>/<path> by pnpm run shared: edit it there.` (an HTML comment in
+Markdown, a `//` comment in a script). It tells an agent or a person where to
+edit, and it lets the sync find a copy whose source was renamed or removed.
+
+**The sync.** `scripts/sync-shared.mjs` (run with `pnpm run shared`) checks the
+config and the marker lines, then copies each changed file into each skill (a
+temp file and a rename, so a reader never sees half a file) and deletes stale
+copies. A skill's own files are never touched. With `--check` it compares only;
+CI runs that on every pull request (`shared-sync`). The exit codes are the kit
+sync's. `scripts/sync-shared.test.mjs` tests it on a fake repo.
 

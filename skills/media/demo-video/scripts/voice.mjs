@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { hf, transcribe, parakeetInstalled, PARAKEET_FIX } from './transcribe.mjs';
 
 const ROOT = process.cwd();
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,17 +54,6 @@ function hfCache(env = process.env) {
 }
 // a model counts as downloaded when its snapshot or its blobs are there (a shared store can keep only the blobs)
 const cached = (id) => ['snapshots', 'blobs'].some((d) => { try { return fs.readdirSync(path.join(hfCache(), `models--${id.replace('/', '--')}`, d)).length > 0; } catch { return false; } });
-// HyperFrames CLI: HYPERFRAMES_CLI is the plugin's scripts/plugin-cli.mjs (what the hyperframes skill runs), else npx.
-export function hf(args, o) {
-  const cli = process.env.HYPERFRAMES_CLI;
-  if (cli) return run(process.execPath, [cli, ...args], o);
-  // On Windows npx is a .cmd that Node only starts through cmd.exe, which would read "&" or "|" in a line's text as
-  // shell syntax: run npm's own npx-cli.js with node instead, and use the shell only if it isn't there.
-  const npxCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
-  if (process.platform === 'win32' && fs.existsSync(npxCli)) return run(process.execPath, [npxCli, '--yes', 'hyperframes', ...args], o);
-  return run('npx', ['--yes', 'hyperframes', ...args], { shell: process.platform === 'win32', ...o });
-}
-
 // The ElevenLabs key: the environment first, then ~/.config/snell-skills/local.env. Never printed, logged or copied.
 export function elevenKey(env = process.env, file = path.join(HOME, '.config', 'snell-skills', 'local.env')) {
   if (env.ELEVENLABS_API_KEY) return env.ELEVENLABS_API_KEY.trim();
@@ -115,36 +105,11 @@ function finish(src, out) {
   fs.rmSync(tmp, { force: true });
   return probeSeconds(out);
 }
-// Whether HyperFrames' Parakeet model is downloaded. On Windows it is the only engine that works out of the box:
-// whisper.cpp would be built from source there (CMake and Visual Studio's C++ tools).
-export function parakeetInstalled() {
-  try { return JSON.parse(String(hf(['models', 'list', '--json']))).models.some((m) => m.engine === 'parakeet' && m.installed); } catch { return false; }
-}
-export const PARAKEET_FIX = 'npx hyperframes models install parakeet   (one time, about 640 MB; ask the user first)';
-
-// Word times for any audio or video file, through HyperFrames transcribe (16 kHz mono first: what both of its
-// engines want, and a much smaller file). transcribe.last holds the engine and model that heard it.
-export function transcribe(file) {
-  const win = process.platform === 'win32';
-  if (win && !parakeetInstalled()) throw new Error(`transcribe needs HyperFrames' Parakeet model on Windows: ${PARAKEET_FIX}`);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-words-'));
-  try {
-    run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '16000', path.join(dir, 'a.wav')]);
-    const out = String(hf(['transcribe', 'a.wav', '--json', '-d', '.', ...(win ? ['--engine', 'parakeet'] : [])], { cwd: dir }) || '');
-    const done = out.split('\n').filter((l) => l.startsWith('{"ok"')).map((l) => JSON.parse(l)).pop();
-    transcribe.last = done ? { engine: done.engine, model: done.model } : {};
-    const words = readJson(path.join(dir, 'transcript.json'));
-    return words.map((w) => ({ text: w.text, start: w.start, end: w.end }));
-  } catch (e) {
-    throw new Error(`transcribe failed (${String(e.stderr || e.message).split('\n').slice(-3).join(' ')}); check HyperFrames' transcribe works`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
-}
-
 // --- Providers: each makes raw wavs for [{name, text, seed}] into dir ---
 function refFor(voice, dir) {
   if (voice === 'me') {
     const wav = path.join(ROOT, 'voice', 'me.wav'); const txt = path.join(ROOT, 'voice', 'me.txt');
-    if (!fs.existsSync(wav) || !fs.existsSync(txt)) throw new Error('voice "me" needs voice/me.wav and voice/me.txt (what the recording says); references/voice.md "Your own voice"');
+    if (!fs.existsSync(wav) || !fs.existsSync(txt)) throw new Error("voice \"me\" needs voice/me.wav and voice/me.txt (what the recording says); references/tts/mlx-audio.md \"Your own voice\"");
     return { ref_audio: wav, ref_text: fs.readFileSync(txt, 'utf8').trim() };
   }
   if (voice.startsWith('ming:')) {
@@ -240,7 +205,7 @@ async function check() {
   const venv = path.join('~', '.cache', 'snell-skills', 'mlx-audio', '.venv');
   const vpy = win ? `${venv}\\Scripts\\python.exe` : `${venv}/bin/python`;
   if (mac && !mlxOk) {
-    out.setup = [`uv venv --python 3.12 ${venv}`, `uv pip install --python ${vpy} mlx-audio==0.6.8 soundfile kokoro-onnx`];
+    out.setup = [`uv venv --python 3.12 ${venv}`, `uv pip install --python ${vpy} 'mlx-audio>=0.6.8' soundfile kokoro-onnx`];
     out.setup_note = 'Ask the user first. About 1 GB of Python packages; each model downloads on first use (sizes above). An existing mlx-audio venv works too: set DEMO_VOICE_PYTHON to its python.';
   } else if (!mac && !kokoroOk) {
     out.setup = [...(win ? ['winget install -e --id astral-sh.uv --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity   (if uv is missing)'] : []),
@@ -295,7 +260,7 @@ ul{list-style:none;padding:0}li{display:grid;gap:4px;padding:12px 0;border-botto
 
 async function make() {
   const cfgFile = path.join(ROOT, 'voice', 'script.json');
-  if (!fs.existsSync(cfgFile)) throw new Error('write voice/script.json first (references/voice.md "The script")');
+  if (!fs.existsSync(cfgFile)) throw new Error('write voice/script.json first (references/voice.md "Write the script first")');
   const cfg = readJson(cfgFile);
   const only = opt('--only') ? opt('--only').split(',') : null;
   const takes = Math.max(1, Number(opt('--takes', cfg.provider === 'kokoro' ? 1 : 2)));

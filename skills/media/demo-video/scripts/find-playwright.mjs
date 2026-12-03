@@ -1,6 +1,7 @@
+// Synced from shared/media/scripts/find-playwright.mjs by pnpm run shared: edit it there.
 // Finds a Playwright install without hard-coded paths, in this order:
 //   1. PLAYWRIGHT_CORE (a path to a playwright-core or playwright package folder)
-//   2. the app's own copy (APP_DIR, else "app" in the workspace's demo-video.json, else the current folder)
+//   2. the app's own copy (APP_DIR, else "app" in a demo-video workspace's demo-video.json, else the current folder)
 //   3. the playwright-core that ships inside the global `playwright-cli`
 // Prints the folder when run directly: node find-playwright.mjs
 import './tool-path.mjs'; // Windows: find tools installed a moment ago

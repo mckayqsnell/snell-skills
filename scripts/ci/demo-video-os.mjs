@@ -55,8 +55,11 @@ const { extraDirs, withExtraDirs, registryPath } = await import(pathToFileURL(pa
   const rp = registryPath({ USERPROFILE: 'C:\\Users\\Ann Lee' }, (k) => { if (reg[k]) return reg[k]; throw new Error('no value'); });
   if (rp.join('|') !== 'C:\\Users\\Ann Lee\\bin|C:\\Tools') { bad++; console.error(`❌ registryPath: ${JSON.stringify(rp)}`); } else console.log('✅ registryPath reads the user PATH and expands %VARS%');
 }
-// Recorded mode drives no app: its check must never ask for Playwright or a browser.
-const rec = await checkSetup({ recorded: true });
-const extra = rec.checks.map((c) => c.name).filter((n) => n !== 'ffmpeg');
-if (rec.path !== 'recorded' || extra.length) { bad++; console.error(`❌ recorded mode checks ${extra.join(', ') || rec.path}, want ffmpeg only`); } else console.log('✅ recorded mode checks ffmpeg only');
+// --no-browser (and demo-video's --recorded) drives no app: the check must never ask for Playwright or a browser.
+for (const opts of [{ noBrowser: true }, { recorded: true }]) {
+  const rec = await checkSetup(opts);
+  const extra = rec.checks.map((c) => c.name).filter((n) => n !== 'ffmpeg');
+  const flag = Object.keys(opts)[0];
+  if (rec.path !== 'no-browser' || extra.length) { bad++; console.error(`❌ ${flag} checks ${extra.join(', ') || rec.path}, want ffmpeg only`); } else console.log(`✅ ${flag} checks ffmpeg only`);
+}
 if (bad) process.exit(1);

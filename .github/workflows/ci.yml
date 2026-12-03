@@ -79,7 +79,7 @@ jobs:
           bash scripts/check.sh --only shellcheck,node-syntax,links,scrub,ci-steps
 
   kit:
-    name: Kit tests, sync and plain language
+    name: Kit tests, kit and shared sync, plain language
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -96,10 +96,10 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Tests, kit sync, plain-language floor
+      - name: Tests, kit sync, shared sync, plain-language floor
         run: |
           set -euo pipefail
-          bash scripts/check.sh --only tests,kit-sync,plain-language
+          bash scripts/check.sh --only tests,kit-sync,shared-sync,plain-language
 
   changeset:
     name: Changeset for skill changes

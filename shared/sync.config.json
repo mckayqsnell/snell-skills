@@ -1,0 +1,6 @@
+{
+  "groups": {
+    "common": ["skills/dev/e2e-test", "skills/media/demo-video"],
+    "media": ["skills/media/demo-video"]
+  }
+}

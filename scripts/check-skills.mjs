@@ -8,7 +8,7 @@
 //     https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short
 //
 //   node scripts/check-skills.mjs links
-//     Every path the SKILL.md names under references/, platforms/ or scripts/
+//     Every path the SKILL.md names under references/, platforms/, scripts/, tools/ or os/
 //     exists in the skill's folder, and every relative Markdown link
 //     ([text](file.md)) points at a file that exists.
 import fs from 'node:fs';
@@ -75,10 +75,10 @@ if (mode === 'frontmatter') {
 
 if (mode === 'links') {
   // A path token: optionally "<skill>/" or "${CLAUDE_SKILL_DIR}/", then
-  // references|platforms|scripts/..., not part of a longer path (so a workspace
+  // references|platforms|scripts|tools|os/..., not part of a longer path (so a workspace
   // path like recorder/scripts/x is left alone). Placeholders (<name>) and
   // globs (*) stop the match, so they are never checked.
-  const TOKEN = /(?<![\w./<>{}$-])(?:<skill>\/|"?\$\{?CLAUDE_SKILL_DIR\}?"?\/|\.\/)?((?:references|platforms|scripts)\/[\w./-]*[\w-])(?![\w<*{]|\.[*{])/g;
+  const TOKEN = /(?<![\w./<>{}$-])(?:<skill>\/|"?\$\{?CLAUDE_SKILL_DIR\}?"?\/|\.\/)?((?:references|platforms|scripts|tools|os)\/[\w./-]*[\w-])(?![\w<*{]|\.[*{])/g;
   const LINK = /(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
   let checked = 0;
   for (const file of skillFiles) {

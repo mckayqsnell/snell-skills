@@ -124,8 +124,6 @@ Or export it as `PLAYWRIGHT_MCP_EXTENSION_TOKEN`. With neither, Chrome asks you 
 
 demo-video reads two optional settings for its voiceover. `ELEVENLABS_API_KEY` turns on ElevenLabs; set it in your shell, or put the line `ELEVENLABS_API_KEY=...` in `~/.config/snell-skills/local.env` (outside the plugin, so updates never wipe it). `DEMO_VOICE_PYTHON` points at an mlx-audio Python you already have. Without them the skill uses the free local voices, and it says how to set either up when you ask for it.
 
-### 3. That's it.
-
 ## The skills
 
 | Skill | What it does |
@@ -152,14 +150,15 @@ demo-video reads two optional settings for its voiceover. `ELEVENLABS_API_KEY` t
 skills/<group>/<name>/SKILL.md   one folder per skill
 skills/html/*/kit/   built copies of the house-style kit (never edit by hand)
 kit-src/             the kit's sources: the only place to edit it
-scripts/             version sync, kit sync and the check suite
+shared/              tool notes, OS setup and scripts several skills copy (edit here)
+scripts/             version sync, kit and shared syncs, and the check suite
 assets/              the banner
 .changeset/          pending release notes
 ```
 
 ## Working on it
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to make a change, rebuild the kit and pick a version bump, and [docs/how-it-works.md](docs/how-it-works.md) for how installs, releases, the kit sync and the CI safety settings work.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to make a change, rebuild the kit and pick a version bump, and [docs/how-it-works.md](docs/how-it-works.md) for how installs, releases, the kit and shared syncs and the CI safety settings work.
 
 ## License
 

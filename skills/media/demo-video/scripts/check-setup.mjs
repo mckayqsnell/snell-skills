@@ -1,8 +1,10 @@
+// Synced from shared/media/scripts/check-setup.mjs by pnpm run shared: edit it there.
 // Says which OS this is, which os/<file>.md to read, and whether ffmpeg, Playwright and a browser work here.
-//   node <skill>/scripts/check-setup.mjs           run from the app's folder (it finds the app's own Playwright)
-//   node <skill>/scripts/check-setup.mjs --json    the same as JSON
-//   node <skill>/scripts/check-setup.mjs --recorded   recorded mode (the user's own takes): ffmpeg only, since
-//                                                     nothing drives an app, so no Playwright and no browser
+//   node <skill>/scripts/check-setup.mjs              run from the app's folder (it finds the app's own Playwright)
+//   node <skill>/scripts/check-setup.mjs --json       the same as JSON
+//   node <skill>/scripts/check-setup.mjs --no-browser ffmpeg only, when nothing drives an app (editing footage
+//                                                     the user recorded): no Playwright and no browser.
+//                                                     --recorded is the same flag (demo-video's recorded mode).
 // It starts a real headless browser for a second, so "browser ok" means a take can launch. It installs nothing:
 // each missing piece comes with the command that fixes it on this OS.
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
@@ -73,18 +75,19 @@ async function checkBrowser() {
   return { ok: false, reason, detail: lib ? lib[1] : last.split('\n')[0].slice(0, 200) };
 }
 
-export async function checkSetup({ recorded = false } = {}) {
+export async function checkSetup({ noBrowser = false, recorded = false } = {}) {
+  noBrowser ||= recorded;
   const m = detectOs();
   const checks = [];
   // Playwright ships no browsers for musl (Alpine), so nothing below can work there.
-  if (!recorded && m.os === 'linux' && m.pkg === 'apk') checks.push({ name: 'linux-libc', ok: false, detail: 'Alpine (musl): Playwright has no browsers for it', fix: 'use a Debian or Ubuntu machine or image' });
+  if (!noBrowser && m.os === 'linux' && m.pkg === 'apk') checks.push({ name: 'linux-libc', ok: false, detail: 'Alpine (musl): Playwright has no browsers for it', fix: 'use a Debian or Ubuntu machine or image' });
   const ff = run('ffmpeg', ['-hide_banner', '-version']);
   const fp = run('ffprobe', ['-hide_banner', '-version']);
   // The recorder and cut.mjs encode with libx264; some builds (Fedora's ffmpeg-free) leave it out.
   const x264 = ff && /libx264/.test(run('ffmpeg', ['-hide_banner', '-encoders']) || '');
   const ffDetail = !ff ? 'not on PATH' : !fp ? 'ffprobe not on PATH' : !x264 ? `${ff.split('\n')[0]}, but no libx264 encoder` : ff.split('\n')[0];
   checks.push({ name: 'ffmpeg', ok: Boolean(ff && fp && x264), detail: ffDetail, fix: ff && fp && x264 ? null : fixFor('ffmpeg', m) });
-  if (recorded) return { machine: m, read: m.file, path: 'recorded', ready: checks.every((c) => c.ok), fullModeReady: checks.every((c) => c.ok), checks };
+  if (noBrowser) return { machine: m, read: m.file, path: 'no-browser', ready: checks.every((c) => c.ok), fullModeReady: checks.every((c) => c.ok), checks };
   const pwDir = findPlaywright();
   let pwVersion = null;
   if (pwDir) { try { pwVersion = JSON.parse(fs.readFileSync(path.join(pwDir, 'package.json'), 'utf8')).version; } catch { /* unreadable */ } }
@@ -108,10 +111,10 @@ export async function checkSetup({ recorded = false } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  const r = await checkSetup({ recorded: process.argv.includes('--recorded') });
+  const r = await checkSetup({ noBrowser: ['--no-browser', '--recorded'].some((f) => process.argv.includes(f)) });
   if (process.argv.includes('--json')) { console.log(JSON.stringify(r, null, 1)); } else {
     console.log(`os: ${r.machine.os} — ${r.machine.label}`);
-    console.log(`path: ${r.path === 'recorded' ? 'recorded mode (no Playwright or browser needed)' : 'hands-free (records the app)'}`);
+    console.log(`path: ${r.path === 'no-browser' ? 'ffmpeg only (no Playwright or browser needed)' : 'records an app (ffmpeg, Playwright and a browser)'}`);
     console.log(`read: ${path.join(path.dirname(here), r.read)}`);
     for (const c of r.checks) console.log(`${c.ok ? 'ok  ' : c.fullOnly ? 'FULL MODE NEEDS' : 'MISSING'} ${c.name}: ${c.detail}${c.fix ? `\n        fix: ${c.fix}` : ''}`);
     if (r.path === 'app' && r.playwright && !r.quickMode) console.log(`QUICK MODE NEEDS playwright 1.64 or newer (this is ${r.playwright}); Full mode is fine`);

@@ -2,8 +2,6 @@
 
 Instructions for an AI agent that makes HTML pages: plans, explainers, reviews. Read all of this before you write a page. It is short on purpose.
 
-> Picked in a design bake-off in Oct 2026: colors, fonts, spacing, drawings, motion, page parts and wording were each tested against 3–6 options. If something bugs you, open an issue on github.com/mckayqsnell/snell-skills.
-
 ## Files
 
 | File | What it is | Read it? |
@@ -115,9 +113,9 @@ Color means something. Use at most 3 hues in one drawing (teal, violet, ochre, r
 
 ## Check before you hand over
 
-If `playwright-cli` is installed, open the page with your own `-s=<name>` session and check. It is headless by default: keep it that way. Never pass `--headed`, and never use a browser that opens a window on the user's screen: it takes the user's focus and mouse. No terminal? Use your app's built-in browser. Check:
+If `playwright-cli` is installed, open the page with your own `-s=<name>` session and check. It is headless by default: keep it that way. Never pass `--headed`, and never use a browser that opens a window on the user's screen: it takes the user's focus and mouse. No terminal? Use your app's built-in browser. Serve the folder on localhost if `file://` is blocked. Check:
 
-1. Desktop light, desktop dark, a wide screen (1600 px or more), and phone at 390 px. Nothing scrolls sideways except drawings and code in their own box.
+1. Desktop light, desktop dark (emulate the dark color scheme, or pick Dark in the gear), a wide screen (1600 px or more), and phone at 390 px. Nothing scrolls sideways except drawings and code in their own box.
 2. No console errors.
 3. Pick an option and type a note: the response text changes and quotes the note with `> `.
 4. Open one drawing with Expand, and press Play on any scene. Packets move, the right part lights up, and Escape closes the view.
@@ -126,4 +124,9 @@ If `playwright-cli` is installed, open the page with your own `-s=<name>` sessio
 
 Don't install a browser on the user's machine without asking. No browser? Read the page through yourself: `<title>` set, one `<h1>`, every color a variable, every `getElementById` matches an id, nothing loaded from a web URL. Then hand over and say you checked it by reading.
 
-Found something you can't fix? Say it in one sentence and hand over anyway.
+Then, with or without a browser:
+
+- `grep -n '{{' <page>` prints nothing.
+- `node vocab-check.mjs <page> --level <N>` passes, where N is `vocab.level` in `settings.md` (default 80). Fix every `WARN` it prints: more than 8 hover terms, a card with no example, or an old `.vocab` box.
+
+Found something you can't fix? Say it in one sentence and hand over anyway. Open the page for the user (`open` on Mac, `xdg-open` on Linux, `start` on Windows; no screen: print the path).

@@ -32,7 +32,7 @@ See [scripts/check.sh](scripts/check.sh) for what each step checks.
 
 1. Make a folder at `skills/<group>/<name>/` with a `SKILL.md` inside. The
    `name:` in its frontmatter must match the folder name.
-2. Use an existing group (`html` or `tools`) if one fits. A new group also
+2. Use an existing group (`dev`, `html`, `media` or `tools`) if one fits. A new group also
    needs a line in the `"skills"` list in `.claude-plugin/plugin.json`, or
    the Claude Code plugin will not load it.
 3. No personal paths. Anything machine-specific goes in a gitignored
@@ -68,6 +68,26 @@ has a `kit/` folder the config doesn't list.
 `pnpm run check` runs `node scripts/sync-kit.mjs --check`, which builds the
 kit and compares it file by file (content and the executable bit) without
 writing anything.
+
+## Changing shared tool notes and scripts
+
+Files more than one skill uses (`tools/*.md`, `os/*.md`, the media helper
+scripts) live in `shared/<group>/`, laid out like a skill folder. Each starts
+with a `Synced from shared/...` line.
+
+1. Edit them in `shared/` only. Never edit the copy in a skill.
+2. Copy the change into every skill that uses it:
+
+   ```bash
+   pnpm run shared
+   ```
+
+3. Commit `shared/` and the updated copies together.
+
+To give a skill a group's files, add the skill to that group in
+`shared/sync.config.json`. A new shared file must start with the marker line
+(the sync prints the exact line it wants). See
+[docs/how-it-works.md](docs/how-it-works.md) section 5.
 
 ## Every change that users would notice needs a changeset
 
