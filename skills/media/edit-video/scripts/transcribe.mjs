@@ -16,11 +16,20 @@ const run = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', s
 export function hf(args, o) {
   const cli = process.env.HYPERFRAMES_CLI;
   if (cli) return run(process.execPath, [cli, ...args], o);
-  // On Windows npx is a .cmd that Node only starts through cmd.exe, which would read "&" or "|" in a line's text as
-  // shell syntax: run npm's own npx-cli.js with node instead, and use the shell only if it isn't there.
-  const npxCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
-  if (process.platform === 'win32' && fs.existsSync(npxCli)) return run(process.execPath, [npxCli, '--yes', 'hyperframes', ...args], o);
-  return run('npx', ['--yes', 'hyperframes', ...args], { shell: process.platform === 'win32', ...o });
+  if (process.platform !== 'win32') return run('npx', ['--yes', 'hyperframes', ...args], o);
+  // On Windows npx is a .cmd that Node only starts through cmd.exe, which would read "&" or "|" in a line's text or a
+  // path as shell syntax. Run npm's own npx-cli.js with node instead, and never fall back to a shell.
+  const npxCli = winNpxCli();
+  if (!npxCli) throw new Error('could not find npm\'s npx-cli.js; reinstall Node LTS, or set HYPERFRAMES_CLI to the hyperframes plugin\'s scripts/plugin-cli.mjs');
+  return run(process.execPath, [npxCli, '--yes', 'hyperframes', ...args], o);
+}
+
+// npx-cli.js next to node.exe (the Node installer), else next to whichever npx.cmd is on PATH (nvm-windows, Volta, scoop).
+export function winNpxCli(exists = fs.existsSync, where = () => run('where', ['npx.cmd'])) {
+  const rel = path.join('node_modules', 'npm', 'bin', 'npx-cli.js');
+  const dirs = [path.dirname(process.execPath)];
+  try { dirs.push(...String(where()).split(/\r?\n/).filter(Boolean).map((p) => path.dirname(p.trim()))); } catch { /* none on PATH */ }
+  return dirs.map((d) => path.join(d, rel)).find((p) => exists(p)) || null;
 }
 
 // Whether HyperFrames' Parakeet model is downloaded. On Windows it is the only engine that works out of the box:

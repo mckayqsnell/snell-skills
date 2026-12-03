@@ -8,7 +8,9 @@ Only when the app needs the user's real account and there is no test login, seed
 ```bash
 cat > <dir>/app-state.js <<'EOF'
 async page => {
+  const want = '<app origin>';   // e.g. https://app.example.com
   const url = page.url(), origin = new URL(url).origin;
+  if (origin !== want) throw new Error(`landed on ${origin}, not the app: the user isn't signed in`);   // never copy a sign-in provider's cookies
   return {
     cookies: await page.context().cookies([url, origin + '/']),
     origins: [{ origin, localStorage: await page.evaluate(() => Object.entries(localStorage).map(([name, value]) => ({ name, value }))) }],
@@ -27,7 +29,7 @@ node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.co
 Then load `<dir>/auth.json` headless (`playwright-cli -s=<name> state-load <dir>/auth.json`, or `storageState` in a script).
 
 - **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows.
-- **Check the origin** the `node` line prints is the app's. If the tab landed on another site's sign-in page, the user is not signed in: stop and ask. If the app's API is on another host, add its URL to the `cookies([...])` list.
+- **Set `<app origin>`** in the script to the app's origin. If the tab lands anywhere else (often a Google, Okta or GitHub sign-in page), the script stops before copying anything: delete `<dir>/auth.json` at once, and ask the user to sign in to the app in Chrome or give a test login. If the app's API is on another host, add its URL to the `cookies([...])` list.
 - **Never run plain `state-save` while attached:** it writes every cookie in the user's Chrome to disk.
 - **Keep it short.** Touch only the tab you opened, and close it and the attach as soon as the file is written.
 - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. Still signed out after loading it: stop and ask the user for a test login.
