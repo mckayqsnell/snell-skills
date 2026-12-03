@@ -41,7 +41,9 @@ See [scripts/check.sh](scripts/check.sh) for what each step checks.
    (A skill may instead read one environment variable the user sets, like
    html-explain's `MY_SKILLS_KNOWLEDGE_DIR`, if the README says so and the
    skill asks when it is missing.)
-4. Add a row to the Skills table in `README.md`.
+4. Work through the checklist in [AGENTS.md](AGENTS.md): the README line, the
+   plugin descriptions and the rest. `pnpm run check` fails while a skill
+   folder is missing from README.md or the plugin descriptions.
 
 ## Changing the house-style kit
 

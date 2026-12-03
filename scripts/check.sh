@@ -16,6 +16,8 @@
 #                     its folder, and its description fits Claude Code's 1,536-char cap
 #   - links           every references/, platforms/, scripts/, tools/ and os/ path a
 #                     SKILL.md names, and every relative Markdown link, exists
+#   - skill-docs      every skill folder is named in README.md and in the
+#                     plugin.json and marketplace.json descriptions
 #   - shellcheck      shellcheck passes on every tracked .sh file
 #   - node-syntax     `node --check` passes on every skill script (.mjs, .js) and repo script
 #   - markdownlint    no broken tables or code fences (.markdownlint-cli2.jsonc)
@@ -38,7 +40,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
 
 BIN="$ROOT/node_modules/.bin"
-STEPS=(version validate skills-list frontmatter links shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video ci-steps)
+STEPS=(version validate skills-list frontmatter links skill-docs shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video ci-steps)
 SKIPPED=()
 
 SCRATCH="$(mktemp -d)"
@@ -125,6 +127,10 @@ step_frontmatter() {
 
 step_links() {
   node scripts/check-skills.mjs links
+}
+
+step_skill-docs() {
+  node scripts/check-skills.mjs docs
 }
 
 step_shellcheck() {

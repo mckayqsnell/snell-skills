@@ -1,6 +1,6 @@
 {
   "name": "snell-skills",
-  "description": "McKay Snell's agent skills, packaged as one Claude Code plugin.",
+  "description": "Repeatable workflow skills for coding agents, packaged as one plugin.",
   "owner": {
     "name": "McKay Snell",
     "url": "https://github.com/mckayqsnell"
@@ -9,7 +9,7 @@
     {
       "name": "snell-skills",
       "source": "./",
-      "description": "McKay Snell's agent skills: html-plan (plans as one page you answer in one paste), html-explain (pages that teach a topic), html-house-style (the shared look), e2e-test (tests what you just built in the real app), demo-video (hands-free demo videos of your app), and to-markdown."
+      "description": "Repeatable workflow skills for coding agents: html-plan (plans a coding job as one page you answer in one paste), html-explain (a page that teaches a topic), html-house-style (the shared look for any page you read), e2e-test (tests what you just built in the real app, headless), demo-video (hands-free demo videos of your app) and to-markdown (turns files into Markdown an agent can read)."
     }
   ]
 }
