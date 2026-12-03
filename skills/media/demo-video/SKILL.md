@@ -13,7 +13,7 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 
 **Pick the path.** The call names a video file or a folder of takes, or the user says they recorded the demo themselves: that is **recorded mode**. Do step 1, then follow [`references/recorded.md`](references/recorded.md), then step 9. Asked how to record one: show [`references/recording-guide.md`](references/recording-guide.md). Everything else is the hands-free path below.
 
-**Headless only.** Drive the app with the recorder's headless browser. Never use a browser pane, Playwright MCP, Chrome extension or computer-use tool for takes or checks: those open windows on the user's screen.
+**Headless, always.** Drive the app with the recorder's headless browser or headless `playwright-cli`. Never use a browser pane, the Playwright MCP, a Chrome extension or a computer-use tool for takes or checks: those open windows on the user's screen and take their mouse. Open a visible browser only if the user asks to watch. The one exception is a few-second sign-in copy from the user's own Chrome (`platforms/web.md`), after you tell them.
 
 **Nothing leaves the machine** but what the user turned on (ElevenLabs, a uisfx pack download). Skip the HyperFrames skill's `events` and `usage` reports: this skill wins over it here.
 
@@ -22,8 +22,6 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 ## 1. Check the machine and the tools
 
 Run `node <skill>/scripts/check-setup.mjs` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). It prints the OS, the one setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`), and `ok` or `MISSING` for ffmpeg, Playwright and a browser it really starts, each with the fix for this OS. Read only that OS file and follow it: it says how to install what's missing (ask the user first) and what is different on that OS. Run the check again until it prints `ready: yes`.
-
-**Headless, always.** Every browser this skill starts runs headless, so nothing pops up or takes the user's mouse while it works. Open a visible one only if the user asks to watch. The one exception is a few-second sign-in copy from the user's own Chrome (`platforms/web.md`), after you tell them.
 
 HyperFrames is a Claude plugin, not a system tool: check that the `hyperframes:hyperframes` skill is listed. If not, suggest `claude plugin marketplace add heygen-com/hyperframes`, then `claude plugin install hyperframes@hyperframes`; until then, offer **Quick** mode.
 
