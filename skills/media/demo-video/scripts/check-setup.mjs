@@ -1,6 +1,8 @@
 // Says which OS this is, which os/<file>.md to read, and whether ffmpeg, Playwright and a browser work here.
 //   node <skill>/scripts/check-setup.mjs           run from the app's folder (it finds the app's own Playwright)
 //   node <skill>/scripts/check-setup.mjs --json    the same as JSON
+//   node <skill>/scripts/check-setup.mjs --recorded   recorded mode (the user's own takes): ffmpeg only, since
+//                                                     nothing drives an app, so no Playwright and no browser
 // It starts a real headless browser for a second, so "browser ok" means a take can launch. It installs nothing:
 // each missing piece comes with the command that fixes it on this OS.
 import fs from 'node:fs';
@@ -72,17 +74,18 @@ async function checkBrowser() {
   return { ok: false, reason, detail: lib ? lib[1] : last.split('\n')[0].slice(0, 200) };
 }
 
-export async function checkSetup() {
+export async function checkSetup({ recorded = false } = {}) {
   const m = detectOs();
   const checks = [];
   // Playwright ships no browsers for musl (Alpine), so nothing below can work there.
-  if (m.os === 'linux' && m.pkg === 'apk') checks.push({ name: 'linux-libc', ok: false, detail: 'Alpine (musl): Playwright has no browsers for it', fix: 'use a Debian or Ubuntu machine or image' });
+  if (!recorded && m.os === 'linux' && m.pkg === 'apk') checks.push({ name: 'linux-libc', ok: false, detail: 'Alpine (musl): Playwright has no browsers for it', fix: 'use a Debian or Ubuntu machine or image' });
   const ff = run('ffmpeg', ['-hide_banner', '-version']);
   const fp = run('ffprobe', ['-hide_banner', '-version']);
   // The recorder and cut.mjs encode with libx264; some builds (Fedora's ffmpeg-free) leave it out.
   const x264 = ff && /libx264/.test(run('ffmpeg', ['-hide_banner', '-encoders']) || '');
   const ffDetail = !ff ? 'not on PATH' : !fp ? 'ffprobe not on PATH' : !x264 ? `${ff.split('\n')[0]}, but no libx264 encoder` : ff.split('\n')[0];
   checks.push({ name: 'ffmpeg', ok: Boolean(ff && fp && x264), detail: ffDetail, fix: ff && fp && x264 ? null : fixFor('ffmpeg', m) });
+  if (recorded) return { machine: m, read: m.file, path: 'recorded', quickMode: checks.every((c) => c.ok), ready: checks.every((c) => c.ok), fullModeReady: checks.every((c) => c.ok), checks };
   const pwDir = findPlaywright();
   let pwVersion = null;
   if (pwDir) { try { pwVersion = JSON.parse(fs.readFileSync(path.join(pwDir, 'package.json'), 'utf8')).version; } catch { /* unreadable */ } }
@@ -100,14 +103,15 @@ export async function checkSetup() {
       checks.push({ name: 'hyperframes-browser', fullOnly: true, ok, detail: set ? `${set}${ok ? '' : ' (no such file)'}` : 'not set (no Chrome download for Linux on ARM)', fix: ok ? null : `export HYPERFRAMES_BROWSER_PATH="${b.chromiumPath}"` });
     }
   }
-  return { machine: m, read: m.file, quickMode: Boolean(quickOk), ready: checks.every((c) => c.ok || c.fullOnly),
+  return { machine: m, read: m.file, path: 'app', quickMode: Boolean(quickOk), ready: checks.every((c) => c.ok || c.fullOnly),
     fullModeReady: checks.every((c) => c.ok), checks };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  const r = await checkSetup();
+  const r = await checkSetup({ recorded: process.argv.includes('--recorded') });
   if (process.argv.includes('--json')) { console.log(JSON.stringify(r, null, 1)); } else {
     console.log(`os: ${r.machine.os} — ${r.machine.label}`);
+    console.log(`path: ${r.path === 'recorded' ? 'recorded mode (no Playwright or browser needed)' : 'hands-free (records the app)'}`);
     console.log(`read: ${path.join(path.dirname(here), r.read)}`);
     for (const c of r.checks) console.log(`${c.ok ? 'ok  ' : c.fullOnly ? 'FULL MODE NEEDS' : 'MISSING'} ${c.name}: ${c.detail}${c.fix ? `\n        fix: ${c.fix}` : ''}`);
     console.log(r.ready ? `ready: yes${r.fullModeReady ? '' : ' (Full mode also needs the line above)'}` : 'ready: no (ask the user before installing anything)');

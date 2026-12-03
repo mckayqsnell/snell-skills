@@ -1,12 +1,12 @@
 # Recorded mode: a demo the user recorded themselves
 
-The user talked through their app while recording the screen, maybe with their face in a corner (OBS, Loom, Cap, Screen Studio, QuickTime). Usually one or more long takes with waits, repeats and restarts. You cut it down to the parts that matter, keep their own voice, and add zooms, chapter labels, a face bubble, title and end cards. SKILL.md sends you here when the call names a video file or a folder of takes. Steps 1 (check the tools) and 9 (hand over) of SKILL.md still apply; this file replaces steps 2 to 8.
+The user talked through their app while recording the screen, maybe with their face in a corner (OBS, Loom, Cap, Screen Studio, QuickTime). Usually one or more long takes with waits, repeats and restarts. You cut it down to the parts that matter, keep their own voice, and add zooms, chapter labels, a face bubble, title and end cards. SKILL.md sends you here when the call names a video file or a folder of takes. Steps 1 (the interview), 2 (check the tools, with `--recorded`) and 10 (hand over) of SKILL.md still apply; this file replaces steps 3 to 9.
 
 **Their recording stays on this machine.** Never upload it, commit it, or send its voice or face to any service. Never move or change the originals: link or copy them into the workspace.
 
 ## 1. Bring the takes in
 
-1. Make the workspace as in SKILL.md step 6.1, with no name: `setup.mjs <folder of the takes>` puts it beside that folder as `<folder>-demo-video`, never inside the user's recordings (plus `init` first in Full mode).
+1. Make the workspace as in SKILL.md step 7.1, with no name: `setup.mjs <folder of the takes>` puts it beside that folder as `<folder>-demo-video`, never inside the user's recordings (plus `init` first in Full mode).
 2. Link each take into `raw/` as `t1`, `t2`, … in the order they were recorded (file time): `ln -s "<take>" raw/t1.mov` (on Windows, copy). A separate webcam file for a take (OBS Source Record, Cap's `camera.mp4`, Screen Studio's raw files) goes in as `raw/t1.cam.mp4`. Loom and most others bake the face into the screen: that is fine.
 3. `ffprobe` each take. Note its size and frame rate. If `avg_frame_rate` differs from `r_frame_rate` (a variable frame rate, common from phones and QuickTime), make a constant one first: `ffmpeg -i <take> -r 60 -c:v libx264 -crf 16 -c:a aac raw/t1.mp4`.
 4. `node recorder/cutplan.mjs transcribe` writes `raw/<take>.words.json` for every take (local; a few seconds a take) and says which model heard it. If it warns that the word times are coarse, offer a better engine (`npx hyperframes models install parakeet`; ask first, it is a download), then `transcribe --force`. Then `node recorder/cutplan.mjs text` writes `cut/transcript.md`: every sentence with its take and times, long pauses, fillers, and redos ("cut that", "let me start over") marked.
@@ -14,7 +14,9 @@ The user talked through their app while recording the screen, maybe with their f
 
 ## 2. Interview the user
 
-Ask in menu rounds (`AskUserQuestion` when you have it), each question with your suggested pick first and one line on what each option costs. Skip what the call or the takes already answer.
+Ask in menu rounds (`AskUserQuestion` when you have it), each question with your suggested pick first and one line on what each option costs. Skip what the call, the takes or the step 1 interview already answered.
+
+**Check the size first.** If the takes add up to more than about 30 minutes, or the transcript shows the user wants a tighter long video, chapters or topic clips rather than a short demo, it is an editing job: say so and hand it to the `edit-video` skill.
 
 - **Round 1: what it is for.** Who watches and what they should do after (one line, into `SPEC.md`). The length: suggest one from what the takes cover (most land at 60–120 s; a 10-minute recording rarely needs more than 2 minutes). **Which features are vital**: list the features you found in the transcript as a multi-select, your picks ticked.
 - **Round 2: the look.** The face: a round bubble (suggested, when there is a face), keep it as recorded, or none. Captions from their words: on or off. Music: none (suggested: a voice demo rarely needs it) or a quiet bed. The title line and what the end card asks for (a link, "try it", a contact).

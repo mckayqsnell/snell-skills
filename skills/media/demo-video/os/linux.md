@@ -1,6 +1,6 @@
 # Linux
 
-Setup for Linux, including WSL and containers. `check-setup.mjs` sent you here; fix what it marked `MISSING`, then go back to `../SKILL.md` step 2.
+Setup for Linux, including WSL and containers. `check-setup.mjs` sent you here; fix what it marked `MISSING`, then go back to `../SKILL.md` step 3 (in recorded mode, `../references/recorded.md`).
 
 ## Install what's missing
 

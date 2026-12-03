@@ -39,4 +39,8 @@ if (process.argv.includes('--want')) {
   if (!r.ready) wrong.push(`not ready: ${r.checks.filter((c) => !c.ok && !c.fullOnly).map((c) => `${c.name} (${c.detail})`).join(', ')}`);
   if (wrong.length) { bad++; console.error(`❌ this machine: ${wrong.join('; ')}`); } else console.log(`✅ this machine: ${r.machine.label} → ${r.read}, ready`);
 }
+// Recorded mode drives no app: its check must never ask for Playwright or a browser.
+const rec = await checkSetup({ recorded: true });
+const extra = rec.checks.map((c) => c.name).filter((n) => n !== 'ffmpeg');
+if (rec.path !== 'recorded' || extra.length) { bad++; console.error(`❌ recorded mode checks ${extra.join(', ') || rec.path}, want ffmpeg only`); } else console.log('✅ recorded mode checks ffmpeg only');
 if (bad) process.exit(1);

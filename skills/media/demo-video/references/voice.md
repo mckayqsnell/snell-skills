@@ -1,6 +1,6 @@
 # Voiceover
 
-A voice that talks over the demo. Only when the user said yes in step 2. `recorder/voice.mjs` does the work: run it from the workspace. The user's own live voice, recorded with the demo, is a different path: [`recorded.md`](recorded.md).
+A voice that talks over the demo. Only when the user said yes in SKILL.md step 3. `recorder/voice.mjs` does the work: run it from the workspace. The user's own live voice, recorded with the demo, is a different path: [`recorded.md`](recorded.md).
 
 ## Pick the voice
 
