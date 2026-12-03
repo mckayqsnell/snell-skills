@@ -3,6 +3,7 @@
 //   2. the app's own copy (APP_DIR, else "app" in the workspace's demo-video.json, else the current folder)
 //   3. the playwright-core that ships inside the global `playwright-cli`
 // Prints the folder when run directly: node find-playwright.mjs
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
@@ -95,4 +96,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   if (!dir) { console.error('not found'); process.exit(1); }
   const { version } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   console.log(`${dir} (${version})`);
+}
+
+// The one browser order every script uses: Chrome if it is installed, then Edge on Windows (always there), then
+// Playwright's own Chromium (the only one on Linux on ARM). It moves on only when a browser is not installed; any
+// other error (a crash, a bad flag, missing libraries) is the real problem, so it is thrown as it is.
+export async function launchBrowser(chromium, { channel = 'chrome', ...opts } = {}) {
+  for (const ch of [channel, process.platform === 'win32' && 'msedge'].filter(Boolean)) {
+    try { return { browser: await chromium.launch({ ...opts, channel: ch }), channel: ch }; } catch (e) {
+      if (!/distribution '[^']+' is not found|Executable doesn't exist/i.test(String(e.message || e))) throw e;
+    }
+  }
+  return { browser: await chromium.launch(opts), channel: null };
 }

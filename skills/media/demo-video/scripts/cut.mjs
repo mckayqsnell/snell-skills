@@ -3,6 +3,7 @@
 //   "12.5-30@4" keeps 12.5-30 s at 4x speed; "41.2~0.5" freezes the frame at 41.2 s for 0.5 s.
 // Reads raw/<clip>.mp4 and raw/<clip>.events.json. Writes assets/clips/<out>.mp4 (60 fps, speed ramps applied,
 // no audio) and assets/data/<out>.js (the events with times remapped to the cut, plus the segments) for DemoKit.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

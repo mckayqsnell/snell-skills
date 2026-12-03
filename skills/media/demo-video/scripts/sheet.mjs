@@ -2,6 +2,7 @@
 //   node recorder/sheet.mjs <video> <out.png> <from> <to> <step> [cols] [tileWidth]
 //   node recorder/sheet.mjs <video> <out.png> --at 1.2,3.4,5 [cols] [tileWidth]
 // Labels are drawn by a headless page because many ffmpeg builds (Homebrew's among them) have no drawtext filter.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

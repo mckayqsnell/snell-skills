@@ -8,10 +8,11 @@
 //   const { browser, page } = await launch({ width: 1280, height: 720, dpr: 2.5 });
 //   const rec = createRecorder(page, { outDir: 'raw' });
 //   await rec.start('intro'); await rec.click(page.getByRole('button', { name: 'New' })); await rec.stop();
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { loadPlaywright } from './find-playwright.mjs';
+import { loadPlaywright, launchBrowser as sharedLaunch } from './find-playwright.mjs';
 
 const pw = await loadPlaywright();
 export const { chromium } = pw;
@@ -24,14 +25,8 @@ function rng(seed) {
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Chrome if it is installed, then Edge on Windows (always there), then Playwright's own Chromium (the only one on
-// Linux on ARM). The last error is the useful one: it says how to install that Chromium or its libraries.
-export async function launchBrowser({ channel = 'chrome', ...opts } = {}) {
-  for (const ch of [channel, process.platform === 'win32' && 'msedge'].filter(Boolean)) {
-    try { return await chromium.launch({ ...opts, channel: ch }); } catch { /* try the next one */ }
-  }
-  return chromium.launch(opts);
-}
+// Chrome, then Edge on Windows, then Playwright's own Chromium: the order is in find-playwright.mjs.
+export async function launchBrowser(opts = {}) { return (await sharedLaunch(chromium, opts)).browser; }
 
 // Headless Chrome sends screencast frames at CSS-pixel size unless the whole browser runs at a forced scale factor
 // (a context deviceScaleFactor alone gives 1280-wide frames). The window is sized from a first guess (headless keeps
@@ -145,6 +140,9 @@ export function createRecorder(page, { outDir, engine = 'auto', maxWidth = 3200,
     const c = clip; clip = null;
     await Promise.all(c.writes);
     if (!c.frames.length) throw new Error('no frames arrived: is the page painting?');
+    // The screencast can hand over a frame with an earlier timestamp than the one before it. In arrival order that
+    // gives a negative duration, and ffmpeg then rejects the whole list ("Invalid data found when processing input").
+    c.frames.sort((a, b) => a[1] - b[1]);
     const t0 = c.frames[0][1];
     // Frame timestamps and Date.now() are both ms since the epoch, so they share one clock.
     const endTs = Math.max(c.frames.at(-1)[1] + 1000 / fps, end);
@@ -158,7 +156,7 @@ export function createRecorder(page, { outDir, engine = 'auto', maxWidth = 3200,
     const mp4 = path.join(outDir, `${c.name}.mp4`);
     const total = (endTs - t0) / 1000;
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile,
-      '-vf', `fps=${fps},format=yuv420p`, '-t', total.toFixed(3), '-c:v', 'libx264', '-preset', 'slow', '-crf', '14',
+      '-vf', `fps=${fps},crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=yuv420p`, '-t', total.toFixed(3), '-c:v', 'libx264', '-preset', 'slow', '-crf', '14',
       '-g', String(fps / 2), '-movflags', '+faststart', mp4]);
     const gaps = c.frames.slice(1).map((f, i) => f[1] - c.frames[i][1]);
     const frameWidth = jpegWidth(fs.readFileSync(c.frames[0][0]));

@@ -1,13 +1,15 @@
 // Cleans up after a demo run: node <workspace>/recorder/cleanup.mjs [--dry-run]. It works on the workspace it lives in,
 // wherever you run it from, and refuses to run unless that folder has the demo-video.json setup.mjs wrote.
 // - Closes the browsers this run's playwright-cli sessions opened (only sessions named in .demo-run.json).
-// - Deletes scratch: raw/*.frames/, review/scratch/, sheets/, HyperFrames snapshots, and every path listed under
+// - Deletes scratch: raw/*.frames/, review/scratch/, sheets/, HyperFrames snapshots, .playwright-cli/, voice/takes/
+//   (the voice takes that lost), and every path listed under
 //   "scratch" in .demo-run.json.
 // Keeps raw takes, cuts, the composition and renders: the user decides about those.
 //
 // .demo-run.json is the run's own list. Add to it as you go:
 //   node recorder/cleanup.mjs --add-session <name>   a playwright-cli session you opened (-s=<name>)
 //   node recorder/cleanup.mjs --add-scratch <path>   a one-off file or folder to delete at the end
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
@@ -46,11 +48,11 @@ function closeSession(s) {
 for (const s of run.sessions) {
   if (!SAFE_SESSION.test(s)) { done.push(`skipped session ${JSON.stringify(s)}: not a plain name`); continue; }
   // playwright-cli exits 0 for a session that is already closed, so a failure here is real (not on PATH, say).
-  if (!dry) { try { closeSession(s); } catch (e) { done.push(`could not close session ${s}: ${e.code || e.message} (close it by hand)`); continue; } }
+  if (!dry) { try { closeSession(s); } catch (e) { done.push(`could not close session ${s}: ${e.code || (e.status != null ? `exit ${e.status}` : String(e.message).split("\n")[0])} (close it by hand)`); continue; } }
   done.push(`closed session ${s}`);
 }
 // HyperFrames keeps snapshot PNGs here; its check's warm-up Chrome exits on its own a few minutes later.
-const scratch = [...run.scratch, 'review/scratch', 'sheets', '.hyperframes/artifacts/snapshots'];
+const scratch = [...run.scratch, 'review/scratch', 'sheets', '.hyperframes/artifacts/snapshots', '.playwright-cli', 'voice/takes', 'voice/samples/raw', 'sfx-listen'];
 if (fs.existsSync(path.join(ROOT, 'raw'))) {
   for (const f of fs.readdirSync(path.join(ROOT, 'raw'))) if (f.endsWith('.frames')) scratch.push(path.join('raw', f));
 }
