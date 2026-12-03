@@ -14,14 +14,18 @@
 #                     and plugin.json's "skills" list names every group folder
 #   - frontmatter     each SKILL.md's frontmatter is valid YAML, its name matches
 #                     its folder, and its description fits Claude Code's 1,536-char cap
-#   - links           every references/, platforms/ and scripts/ path a SKILL.md
-#                     names, and every relative Markdown link, exists
+#   - links           every references/, platforms/, scripts/, tools/ and os/ path, relative
+#                     Markdown link and ../ path in a skill's Markdown files exists
+#   - skill-docs      every skill folder is named in README.md and in the
+#                     plugin.json and marketplace.json descriptions
 #   - shellcheck      shellcheck passes on every tracked .sh file
 #   - node-syntax     `node --check` passes on every skill script (.mjs, .js) and repo script
 #   - markdownlint    no broken tables or code fences (.markdownlint-cli2.jsonc)
 #   - scrub           no personal paths, emails or secrets are tracked
-#   - tests           the kit sync, word check and page script tests pass
+#   - tests           the kit and shared sync, word check and page script tests pass
 #   - kit-sync        every skill's kit/ matches what kit-src/ builds
+#   - shared-sync     every skill's copies of shared/ files (tool notes, OS setup,
+#                     media scripts) match shared/
 #   - plain-language  the html skills and the kit docs read at plain-language level 80 or better
 #   - changeset       a branch that changes skills/ adds a changeset (compared with origin/main)
 #   - demo-video      the demo-video scripts cut a tiny ffmpeg clip and map its times
@@ -36,7 +40,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
 
 BIN="$ROOT/node_modules/.bin"
-STEPS=(version validate skills-list frontmatter links shellcheck node-syntax markdownlint scrub tests kit-sync plain-language changeset demo-video ci-steps)
+STEPS=(version validate skills-list frontmatter links skill-docs shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video ci-steps)
 SKIPPED=()
 
 SCRATCH="$(mktemp -d)"
@@ -125,6 +129,10 @@ step_links() {
   node scripts/check-skills.mjs links
 }
 
+step_skill-docs() {
+  node scripts/check-skills.mjs docs
+}
+
 step_shellcheck() {
   need_cmd shellcheck "macOS: brew install shellcheck" || return 0
   local sh_files=() f
@@ -202,11 +210,15 @@ pattern='/Users/[A-Za-z]|/home/[a-z][a-z0-9_-]*/|obsidian-vault|[A-Za-z0-9._%+-]
 }
 
 step_tests() {
-  node --test scripts/sync-kit.test.mjs kit-src/vocab-check.test.mjs kit-src/kit-js.test.mjs scripts/demo-video.test.mjs
+  node --run test   # the list lives in package.json's "test" script
 }
 
 step_kit-sync() {
   node scripts/sync-kit.mjs --check
+}
+
+step_shared-sync() {
+  node scripts/sync-shared.mjs --check
 }
 
 step_plain-language() {

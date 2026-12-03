@@ -2,9 +2,7 @@
 
 For when HyperFrames isn't installed, or the user wants a fast cut. Playwright draws the cursor, the chapter cards and the captions into the page while it records. There is no camera move: the frame is the page.
 
-Quick mode needs Playwright 1.64 or newer (`page.screencast.showActions`, `showChapter`, `showOverlay`): check with `node recorder/find-playwright.mjs`. On an older version, record with `recorder.mjs` (it falls back to raw CDP frames), add a title card and an end card with ffmpeg (`drawtext`, or a PNG you make with a headless page), and say in the hand-over that the cursor and captions are plain.
-
-Like every take, it runs headless: `launch()` defaults to `headless: true`, so don't change it.
+Quick mode needs Playwright 1.64 or newer (`page.screencast.showActions`, `showChapter`, `showOverlay`): check with `node recorder/find-playwright.mjs`. On an older version, record with `recorder.mjs` (it falls back to raw CDP frames), add a title card and an end card with ffmpeg (`../tools/ffmpeg.md` "Text, cards and subtitles"), and say in the hand-over that the cursor and captions are plain.
 
 ## The take
 
@@ -34,7 +32,6 @@ try {
 - `showActions` paces every action by `duration` so its cursor has time to travel. Keep it at 500–800 ms.
 - Use the app's own colors and face in overlays and chapter cards (`showChapter` takes a `styleSheet`).
 - One chapter card per beat at most, and an overlay caption that leaves the action in view.
-- Before you write it, check the newest screencast options (see `../platforms/web.md`): new ones may already do what you need.
 
 ## Finish
 

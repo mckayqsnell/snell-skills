@@ -1,0 +1,56 @@
+// Synced from shared/media/scripts/transcribe.mjs by pnpm run shared: edit it there.
+// Word times for any audio or video file, on this machine, through HyperFrames' transcribe (tools/transcribe.md).
+//   import { transcribe } from './transcribe.mjs';
+//   transcribe('raw/t1.mov')  ->  [{ text, start, end }, ...] in seconds; transcribe.last = { engine, model }
+// Also exports hf(args), which runs any HyperFrames CLI command.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const run = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26, ...o });
+
+// HyperFrames CLI: HYPERFRAMES_CLI is the plugin's scripts/plugin-cli.mjs (what the hyperframes skill runs), else npx.
+export function hf(args, o) {
+  const cli = process.env.HYPERFRAMES_CLI;
+  if (cli) return run(process.execPath, [cli, ...args], o);
+  if (process.platform !== 'win32') return run('npx', ['--yes', 'hyperframes', ...args], o);
+  // On Windows npx is a .cmd that Node only starts through cmd.exe, which would read "&" or "|" in a line's text or a
+  // path as shell syntax. Run npm's own npx-cli.js with node instead, and never fall back to a shell.
+  const npxCli = winNpxCli();
+  if (!npxCli) throw new Error('could not find npm\'s npx-cli.js; reinstall Node LTS, or set HYPERFRAMES_CLI to the hyperframes plugin\'s scripts/plugin-cli.mjs');
+  return run(process.execPath, [npxCli, '--yes', 'hyperframes', ...args], o);
+}
+
+// npx-cli.js next to node.exe (the Node installer), else next to whichever npx.cmd is on PATH (nvm-windows, Volta, scoop).
+export function winNpxCli(exists = fs.existsSync, where = () => run('where', ['npx.cmd'])) {
+  const rel = path.join('node_modules', 'npm', 'bin', 'npx-cli.js');
+  const dirs = [path.dirname(process.execPath)];
+  try { dirs.push(...String(where()).split(/\r?\n/).filter(Boolean).map((p) => path.dirname(p.trim()))); } catch { /* none on PATH */ }
+  return dirs.map((d) => path.join(d, rel)).find((p) => exists(p)) || null;
+}
+
+// Whether HyperFrames' Parakeet model is downloaded. On Windows it is the only engine that works out of the box:
+// whisper.cpp would be built from source there (CMake and Visual Studio's C++ tools).
+export function parakeetInstalled() {
+  try { return JSON.parse(String(hf(['models', 'list', '--json']))).models.some((m) => m.engine === 'parakeet' && m.installed); } catch { return false; }
+}
+export const PARAKEET_FIX = 'npx hyperframes models install parakeet   (one time, about 640 MB; ask the user first)';
+
+// 16 kHz mono first: what both of HyperFrames' engines want, and a much smaller file.
+export function transcribe(file) {
+  const win = process.platform === 'win32';
+  if (win && !parakeetInstalled()) throw new Error(`transcribe needs HyperFrames' Parakeet model on Windows: ${PARAKEET_FIX}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-words-'));
+  try {
+    run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '16000', path.join(dir, 'a.wav')]);
+    const out = String(hf(['transcribe', 'a.wav', '--json', '-d', '.', ...(win ? ['--engine', 'parakeet'] : [])], { cwd: dir }) || '');
+    const done = out.split('\n').filter((l) => l.startsWith('{"ok"')).map((l) => JSON.parse(l)).pop();
+    transcribe.last = done ? { engine: done.engine, model: done.model } : {};
+    const words = JSON.parse(fs.readFileSync(path.join(dir, 'transcript.json'), 'utf8'));
+    return words.map((w) => ({ text: w.text, start: w.start, end: w.end }));
+  } catch (e) {
+    throw new Error(`transcribe failed (${String(e.stderr || e.message).split('\n').slice(-3).join(' ')}); check HyperFrames' transcribe works`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
+}

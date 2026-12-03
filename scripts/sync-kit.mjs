@@ -40,36 +40,20 @@ export class KitError extends Error {
   }
 }
 
-export function makeLogger({ quiet = false, verbose = false, out = console.log, err = console.error } = {}) {
+export function makeLogger({ quiet = false, verbose = false, out = console.log, err = console.error, name = "sync-kit" } = {}) {
   return {
-    info: (msg) => { if (!quiet) out(`sync-kit: ${msg}`); },
-    detail: (msg) => { if (verbose && !quiet) out(`sync-kit:   ${msg}`); },
-    warn: (msg) => err(`sync-kit: ⚠️  ${msg}`),
-    error: (msg) => err(`sync-kit: ❌ ${msg}`),
+    info: (msg) => { if (!quiet) out(`${name}: ${msg}`); },
+    detail: (msg) => { if (verbose && !quiet) out(`${name}:   ${msg}`); },
+    warn: (msg) => err(`${name}: ⚠️  ${msg}`),
+    error: (msg) => err(`${name}: ❌ ${msg}`),
   };
 }
 
-const exists = (p) => access(p, fsc.F_OK).then(() => true, () => false);
+export const exists = (p) => access(p, fsc.F_OK).then(() => true, () => false);
 
-// Read and check kit-src/kit.config.json. Every target must be a real skill
-// folder, skills/<group>/<name>, inside this repo, with a SKILL.md.
-export async function loadTargets(root) {
-  const configPath = join(root, "kit-src", "kit.config.json");
-  let raw;
-  try {
-    raw = await readFile(configPath, "utf8");
-  } catch (e) {
-    throw new KitError(`cannot read ${relative(root, configPath)} (${e.code ?? e.message})`);
-  }
-  let config;
-  try {
-    config = JSON.parse(raw);
-  } catch (e) {
-    throw new KitError(`${relative(root, configPath)} is not valid JSON: ${e.message}`);
-  }
-  const list = config?.targets;
-  if (!Array.isArray(list) || list.length === 0) throw new KitError(`${relative(root, configPath)} needs a non-empty "targets" array`);
-
+// Check a list of skill folders: each must be skills/<group>/<name> inside the repo, a real folder (not a link),
+// listed once, with a SKILL.md. sync-shared.mjs uses this too.
+export async function validateTargets(root, list) {
   const seen = new Set();
   const targets = [];
   for (const entry of list) {
@@ -94,10 +78,36 @@ export async function loadTargets(root) {
     const real = await realpath(dir);
     if (real !== root && !real.startsWith(root + sep)) throw new KitError(`target "${rel}" resolves outside the repo (${real})`);
     if (!(await exists(join(dir, "SKILL.md")))) throw new KitError(`target "${rel}" has no SKILL.md, so it is not a skill`);
+    targets.push({ rel, dir });
+  }
+  return targets;
+}
+
+// Read and check kit-src/kit.config.json. Every target must be a real skill
+// folder, skills/<group>/<name>, inside this repo, with a SKILL.md.
+export async function loadTargets(root) {
+  const configPath = join(root, "kit-src", "kit.config.json");
+  let raw;
+  try {
+    raw = await readFile(configPath, "utf8");
+  } catch (e) {
+    throw new KitError(`cannot read ${relative(root, configPath)} (${e.code ?? e.message})`);
+  }
+  let config;
+  try {
+    config = JSON.parse(raw);
+  } catch (e) {
+    throw new KitError(`${relative(root, configPath)} is not valid JSON: ${e.message}`);
+  }
+  const list = config?.targets;
+  if (!Array.isArray(list) || list.length === 0) throw new KitError(`${relative(root, configPath)} needs a non-empty "targets" array`);
+
+  const targets = await validateTargets(root, list);
+  for (const t of targets) {
     // Leftovers from a run that was killed mid-swap. One may be the only good copy, so a person decides.
-    const leftovers = (await readdir(dir)).filter((n) => /^\.kit-(new|old)-[0-9a-f]+$/.test(n));
-    if (leftovers.length) throw new KitError(`${rel} holds leftovers from an interrupted sync (${leftovers.join(", ")}). Check ${rel}/kit is complete, then delete them.`);
-    targets.push({ rel, dir, kit: join(dir, "kit") });
+    const leftovers = (await readdir(t.dir)).filter((n) => /^\.kit-(new|old)-[0-9a-f]+$/.test(n));
+    if (leftovers.length) throw new KitError(`${t.rel} holds leftovers from an interrupted sync (${leftovers.join(", ")}). Check ${t.rel}/kit is complete, then delete them.`);
+    t.kit = join(t.dir, "kit");
   }
   return targets;
 }

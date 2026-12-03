@@ -1,16 +1,6 @@
 # Web apps
 
-How to run steps 5 and 8 of the e2e-test skill on anything with a page. Commands are for `playwright-cli` 0.1 / Playwright 1.64; run `playwright-cli --help <command>` when one does not behave as written here.
-
-## The tool
-
-Drive the browser with `playwright-cli`. It saves screenshots straight to a file you name. It has emulation commands (dark, reduced motion, offline), `requests` / `response-body`, `route` mocks, tracing, video, and `run-code` for anything else. Every action prints the Playwright code it ran, ready for a spec.
-
-**Headless, always.** `playwright-cli open` is headless by default: keep it that way. Never pass `--headed`. Never run `playwright-cli show`, `npx playwright show-trace` or `show-report`. Run the project's suite without `--headed`, `--ui` or a plain `--debug`. Each of these opens a window that takes the user's focus and mouse. Only the user saying "let me watch" changes this.
-
-`playwright-cli` writes a `.playwright-cli/` folder (snapshots, logs) into the folder you run it from, so run it from a scratch folder, never the project root. That also keeps it from reading a project's `.playwright/cli.config.json`. If it is not on the PATH, try `npx --no-install playwright cli`. Installing it or a browser needs the user's yes.
-
-> **Side note: agents without a terminal.** This skill is written for terminal agents (Claude Code, Codex). With no shell, use your app's own browser: the Claude Code desktop app's Browser pane, or the Codex desktop app's in-app browser (local pages only). Claude Code on the web has a shell and Chrome for Testing at `$CHROME_PATH`: use `playwright-cli` there, pointed at it with `PLAYWRIGHT_MCP_EXECUTABLE_PATH="$CHROME_PATH"`. Skip the Playwright MCP everywhere: its stock setup opens a visible Chrome.
+How to run steps 5 and 8 of the e2e-test skill on anything with a page. Drive the browser with `playwright-cli`: read `../tools/playwright-cli.md` first (install, headless rules, sessions, a self-signed dev server, clean-up). The code each action prints is ready for a spec.
 
 ## Set up
 
@@ -20,42 +10,15 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
 # loop mode: add --idle-timeout=0 (a headless session closes after an hour idle by default; step 8 closes it)
 ```
 
-- **Run every `playwright-cli` command from `$SCRATCH`.** A session belongs to the folder it was opened from: from any other folder, `list` shows nothing and `close` says "not open" while the browser keeps running. Use absolute paths (`--filename="$SCRATCH/shots/x.png"`) so files land where you expect.
-- Name every session (`-s=e2e`, or `-s=e2e-1`, `-s=e2e-2` for sub-agents). Other agents may run their own sessions: touch only your names.
-- In zsh, a command stored in a variable does not split into words. Wrap it in a function instead: `P() { playwright-cli -s=e2e "$@"; }`.
+- **Run every `playwright-cli` command from `$SCRATCH`** (`<dir>` in the tool file), with absolute paths (`--filename="$SCRATCH/shots/x.png"`).
+- Name every session (`-s=e2e`, or `-s=e2e-1`, `-s=e2e-2` for sub-agents).
 - **Is the app already running?** `lsof -iTCP:<port> -sTCP:LISTEN -P` before you start it. If something already listens there, use it and leave it running: it is not on your ledger.
-- **A static page or file:** `file://` URLs are blocked. Serve the folder: `python3 -m http.server 8765 --bind 127.0.0.1 -d <dir> &` and put its pid on the ledger.
-- **Local HTTPS with a self-signed certificate** fails with `ERR_CERT_AUTHORITY_INVALID`. Write `{"browser":{"contextOptions":{"ignoreHTTPSErrors":true}}}` to `$SCRATCH/cli.json` and `open --config="$SCRATCH/cli.json" <url>`.
+- A static page, or local HTTPS with a self-signed certificate: see the tool file.
 
 **Signing in**, best first:
 
 1. A test login URL or seed user from the project (README, seed files, `.env.example`). Visit it, then `playwright-cli -s=e2e state-save "$SCRATCH/auth.json"` so later sessions start signed in with `state-load`.
-2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login. Tell the user first, in one line: "I'll attach to your Chrome for a few seconds to copy this app's sign-in; Chrome may come to the front." This is the one step that touches a visible browser. Then:
-
-   ```bash
-   cat > "$SCRATCH"/app-state.js <<'EOF'
-   async page => {
-     const url = page.url(), origin = new URL(url).origin;
-     return {
-       cookies: await page.context().cookies([url, origin + '/']),
-       origins: [{ origin, localStorage: await page.evaluate(() => Object.entries(localStorage).map(([name, value]) => ({ name, value }))) }],
-     };
-   }
-   EOF
-   PLAYWRIGHT_MCP_EXTENSION_TOKEN="${PLAYWRIGHT_MCP_EXTENSION_TOKEN:-$(cat ~/.config/playwright/extension-token 2>/dev/null)}" \
-     playwright-cli attach --extension=chrome --session=e2e-real   # ledger: session e2e-real
-   playwright-cli -s=e2e-real tab-new "http://localhost:3000"   # your own tab; note its index from tab-list
-   (umask 077; playwright-cli -s=e2e-real --raw run-code --filename="$SCRATCH"/app-state.js > "$SCRATCH"/auth.json)   # ledger: auth.json
-   playwright-cli -s=e2e-real tab-close <index>
-   playwright-cli -s=e2e-real close           # ends the attach and its tab group
-   node -e 'const s=require(process.argv[1]); console.log(s.origins[0].origin, s.cookies.length, "cookies,", s.origins[0].localStorage.length, "localStorage keys")' "$SCRATCH"/auth.json
-   playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto http://localhost:3000
-   ```
-
-   - **The token** comes from the Playwright Extension. The CLI reads it from `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (the name says MCP, but the CLI uses it too); the command falls back to `~/.config/playwright/extension-token`, which the README shows how to save. Never print, echo or copy it. If neither is set, tell the user: they can save the token, or click Allow on the connect page Chrome shows.
-   - **Save only this app.** The script saves just the cookies sent to the app's URL and that origin's localStorage. Check that the origin the `node` line prints is the app's: if the tab landed on a sign-in page on another site, the user is not signed in, so stop and ask. Never run plain `state-save` in the attached session: it writes every cookie in the user's Chrome to disk. If the app's API is on another host, add its URL to the `cookies([...])` list.
-   - **Keep it short.** You are in the user's own Chrome: touch only the tab you opened, and close it and the attach as soon as the file is written.
-   - **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. If the app is still signed out after `state-load`, stop and ask the user for a test login, or for a yes to test in their visible Chrome.
+2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login: `../tools/chrome-signin.md` (session and files on the ledger), then `playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto <app url>`.
 
 Never type a real password. If neither way works, ask the user.
 
@@ -155,7 +118,7 @@ Check that the UI says something useful for each: an error message, an empty sta
 
 ## Evidence for hard failures
 
-- **Trace:** `tracing-start` before the steps, `tracing-stop` after; files land in `.playwright-cli/traces/`. Open with `npx playwright show-trace <file>` (it opens a window, so only when the user asks). Since 1.63 a trace can also hold an aria snapshot and a screenshot per action, which the trace viewer shows side by side: in a run-code script, `await page.context().tracing.start({ snapshots: { dom: true, aria: true, screen: true } })`, the steps, then `await page.context().tracing.stop({ path: 'bug-trace.zip' })`.
+- **Trace:** `tracing-start` before the steps, `tracing-stop` after; files land in `.playwright-cli/traces/`. Open with `npx playwright show-trace <file>` (it opens a window, so only when the user asks). A trace can also hold an aria snapshot and a screenshot per action, which the trace viewer shows side by side: in a run-code script, `await page.context().tracing.start({ snapshots: { dom: true, aria: true, screen: true } })`, the steps, then `await page.context().tracing.stop({ path: 'bug-trace.zip' })`.
 - **Video:** `video-start "$SCRATCH/bug.webm"`, the steps, `video-stop`. Worth it for a bug that needs timing to see.
 
 ## Turn flows into specs (only on a yes)
@@ -163,20 +126,10 @@ Check that the UI says something useful for each: an error message, an empty sta
 When the project has `playwright.config.*` and the user said yes:
 
 1. Put the spec where the existing specs live, in their style (fixtures, helpers, naming).
-2. Build it from the code `playwright-cli` printed for each action. Prefer `getByRole` / `getByLabel` / `getByTestId`; add `expect(...).toBeVisible()`, `toHaveText`, `toHaveURL`, and `toMatchAriaSnapshot` for a whole region. `locator.within(dialog)` (1.64) scopes a locator inside another.
-3. Run only it: `PLAYWRIGHT_HTML_OPEN=never npx playwright test <file> --reporter=line`. Run it with `--repeat-each=3` (and `--shuffle` for a file of several tests, 1.64) to catch flakes.
+2. Build it from the code `playwright-cli` printed for each action. Prefer `getByRole` / `getByLabel` / `getByTestId`; add `expect(...).toBeVisible()`, `toHaveText`, `toHaveURL`, and `toMatchAriaSnapshot` for a whole region. `locator.within(dialog)` scopes a locator inside another.
+3. Run only it: `PLAYWRIGHT_HTML_OPEN=never npx playwright test <file> --reporter=line`. Run it with `--repeat-each=3` (and `--shuffle` for a file of several tests) to catch flakes.
 4. A failing spec: `PLAYWRIGHT_HTML_OPEN=never npx playwright test <file> --debug=cli` in the background, then `playwright-cli attach <session it prints>` to explore the paused page. Stop the background run when done.
 
 ## Clean up and prove it
 
-```bash
-cd "$SCRATCH"                                # sessions belong to this folder
-playwright-cli -s=e2e close                  # each session you opened, by name
-# if an attach to the user's Chrome is still open (signing in closes it): tab-close <your index>, then close
-playwright-cli list                          # none of your session names left
-ps aux | grep cliDaemon | grep -v grep       # no daemon left with your session names
-kill <pid of each server you started>
-rm -rf "$SCRATCH"                            # after moving the report and its shots out
-```
-
-`close-all` and `kill-all` end every session in that folder or on the machine, other agents' too: use them only when you know every session there is yours. Delete `auth.json` with the scratch folder: it holds live cookies. Check that no `.playwright-cli/` folder is left in the project: `git status --short` should show only the files the session meant to change.
+Close and prove as `../tools/playwright-cli.md` "Clean up and prove it" says, from `$SCRATCH`, for each session on the ledger. Then `kill <pid>` each server you started, and `rm -rf "$SCRATCH"` after moving the report and its shots out (it holds `auth.json`, live cookies). `git status --short` should show only the files the session meant to change, and no `.playwright-cli/` folder in the project.

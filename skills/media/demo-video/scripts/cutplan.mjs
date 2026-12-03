@@ -12,7 +12,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { snap, layout, takeFile, sentenceEnd, audioQuiet } from './edl.mjs';
-import { transcribe, esc } from './voice.mjs';
+import { esc } from './voice.mjs';
+import { transcribe } from './transcribe.mjs';
 
 const ROOT = process.cwd();
 const PHRASE = 0.4; const LONG = 1.5;

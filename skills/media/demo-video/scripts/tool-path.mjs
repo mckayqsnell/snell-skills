@@ -1,3 +1,4 @@
+// Synced from shared/media/scripts/tool-path.mjs by pnpm run shared: edit it there.
 // On Windows, a tool installed a moment ago is not on this process's PATH yet: winget and the Node installer change
 // PATH only for programs started after them. This reads the PATH Windows has now (the registry, what a new terminal
 // would get) and adds the folders those installers use, so ffmpeg, ffprobe and playwright-cli work right after an
