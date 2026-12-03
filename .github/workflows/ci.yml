@@ -72,11 +72,11 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: shellcheck, node --check, SKILL.md paths, scrub, CI covers every step
+      - name: shellcheck, node --check, SKILL.md paths, skills named in docs, scrub, CI covers every step
         run: |
           set -euo pipefail
           shellcheck --version
-          bash scripts/check.sh --only shellcheck,node-syntax,links,scrub,ci-steps
+          bash scripts/check.sh --only shellcheck,node-syntax,links,skill-docs,scrub,ci-steps
 
   kit:
     name: Kit tests, kit and shared sync, plain language

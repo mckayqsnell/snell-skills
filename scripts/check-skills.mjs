@@ -11,6 +11,10 @@
 //     Every path the SKILL.md names under references/, platforms/, scripts/, tools/ or os/
 //     exists in the skill's folder, and every relative Markdown link
 //     ([text](file.md)) points at a file that exists.
+//
+//   node scripts/check-skills.mjs docs
+//     Every skill folder is named in README.md, in plugin.json's description
+//     and in marketplace.json's plugin description, so the lists can't drift.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -19,8 +23,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DESCRIPTION_MAX = 1536;
 
 const mode = process.argv[2];
-if (mode !== 'frontmatter' && mode !== 'links') {
-  console.error('usage: node scripts/check-skills.mjs <frontmatter|links>');
+if (!['frontmatter', 'links', 'docs'].includes(mode)) {
+  console.error('usage: node scripts/check-skills.mjs <frontmatter|links|docs>');
   process.exit(2);
 }
 
@@ -104,6 +108,26 @@ if (mode === 'links') {
     });
   }
   if (problems.length === 0) console.log(`  ${checked} paths and links in ${skillFiles.length} SKILL.md files resolve`);
+}
+
+if (mode === 'docs') {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const plugin = JSON.parse(read('.claude-plugin/plugin.json'));
+  const market = JSON.parse(read('.claude-plugin/marketplace.json'));
+  const places = [
+    ['README.md', read('README.md')],
+    ['.claude-plugin/plugin.json description', plugin.description ?? ''],
+    ...(market.plugins ?? []).map((p) => [`.claude-plugin/marketplace.json description of plugin "${p.name}"`, p.description ?? '']),
+  ];
+  for (const file of skillFiles) {
+    const name = path.basename(path.dirname(file));
+    // The whole name, not part of a longer one (html-plan must not match html-planner).
+    const re = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
+    for (const [where, text] of places) {
+      if (!re.test(text)) fail(file, 0, `${name} is not named in ${where}: add its one-sentence summary there (see AGENTS.md)`, where);
+    }
+    if (!problems.some((p) => p.startsWith(`${file}:`))) console.log(`  ${name}: in README.md, plugin.json and marketplace.json`);
+  }
 }
 
 if (problems.length) {
