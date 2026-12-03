@@ -5,12 +5,13 @@
 //                                                     nothing drives an app, so no Playwright and no browser
 // It starts a real headless browser for a second, so "browser ok" means a take can launch. It installs nothing:
 // each missing piece comes with the command that fixes it on this OS.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { findPlaywright, loadPlaywright } from './find-playwright.mjs';
+import { findPlaywright, loadPlaywright, launchBrowser } from './find-playwright.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const run = (cmd, args) => {
@@ -42,7 +43,7 @@ function fixFor(what, m, pwDir) {
   const sudo = m.root ? '' : 'sudo ';
   if (what === 'ffmpeg') {
     if (m.os === 'macos') return 'brew install ffmpeg';
-    if (m.os === 'windows') return 'winget install Gyan.FFmpeg   (then open a new terminal so PATH updates)';
+    if (m.os === 'windows') return 'winget install -e --id Gyan.FFmpeg --scope user --accept-source-agreements --accept-package-agreements   (no admin needed; the scripts find it right away, no restart)';
     return { apt: `${sudo}apt-get install -y ffmpeg`, dnf: `${sudo}dnf swap -y ffmpeg-free ffmpeg --allowerasing   (after enabling RPM Fusion free: Fedora's own ffmpeg-free has no libx264)`, pacman: `${sudo}pacman -S ffmpeg`, zypper: `${sudo}zypper install ffmpeg`, apk: `${sudo}apk add ffmpeg` }[m.pkg] || 'install ffmpeg with the system package manager';
   }
   if (what === 'playwright') return 'npm install -g @playwright/cli';
@@ -58,16 +59,14 @@ function fixFor(what, m, pwDir) {
 async function checkBrowser() {
   let pw;
   try { pw = await loadPlaywright(); } catch { return { ok: false, reason: 'no-playwright' }; }
-  const tries = [{ channel: 'chrome' }, ...(process.platform === 'win32' ? [{ channel: 'msedge' }] : []), {}];
   let last;
-  for (const opts of tries) {
-    try {
-      const b = await pw.chromium.launch({ ...opts, headless: true });
-      const version = b.version();
-      await b.close();
-      return { ok: true, browser: opts.channel || 'chromium', version, chromiumPath: opts.channel ? null : pw.chromium.executablePath() };
-    } catch (e) { last = String(e.message || e); }
-  }
+  try {
+    // The same order a real take uses, so "browser ok" means a take can launch.
+    const { browser: b, channel } = await launchBrowser(pw.chromium, { headless: true });
+    const version = b.version();
+    await b.close();
+    return { ok: true, browser: channel || 'chromium', version, chromiumPath: channel ? null : pw.chromium.executablePath() };
+  } catch (e) { last = String(e.message || e); }
   const reason = /error while loading shared libraries|missing dependencies|Host system is missing/i.test(last) ? 'missing-libs'
     : /Executable doesn't exist|install-browser|playwright install/i.test(last) ? 'not-installed' : 'other';
   const lib = last.match(/(lib[\w.+-]+\.so[\d.]*)/);
@@ -85,11 +84,12 @@ export async function checkSetup({ recorded = false } = {}) {
   const x264 = ff && /libx264/.test(run('ffmpeg', ['-hide_banner', '-encoders']) || '');
   const ffDetail = !ff ? 'not on PATH' : !fp ? 'ffprobe not on PATH' : !x264 ? `${ff.split('\n')[0]}, but no libx264 encoder` : ff.split('\n')[0];
   checks.push({ name: 'ffmpeg', ok: Boolean(ff && fp && x264), detail: ffDetail, fix: ff && fp && x264 ? null : fixFor('ffmpeg', m) });
-  if (recorded) return { machine: m, read: m.file, path: 'recorded', quickMode: checks.every((c) => c.ok), ready: checks.every((c) => c.ok), fullModeReady: checks.every((c) => c.ok), checks };
+  if (recorded) return { machine: m, read: m.file, path: 'recorded', ready: checks.every((c) => c.ok), fullModeReady: checks.every((c) => c.ok), checks };
   const pwDir = findPlaywright();
   let pwVersion = null;
   if (pwDir) { try { pwVersion = JSON.parse(fs.readFileSync(path.join(pwDir, 'package.json'), 'utf8')).version; } catch { /* unreadable */ } }
   checks.push({ name: 'playwright', ok: Boolean(pwVersion), detail: pwVersion ? `${pwVersion} at ${pwDir}` : 'not found', fix: pwVersion ? null : fixFor('playwright', m) });
+  // Quick mode draws its cursor and cards with page.screencast.showActions/showChapter, new in Playwright 1.64.
   const quickOk = pwVersion && Number(pwVersion.split('.')[0]) * 1000 + Number(pwVersion.split('.')[1]) >= 1064;
   if (pwVersion) {
     const b = await checkBrowser();
@@ -103,7 +103,7 @@ export async function checkSetup({ recorded = false } = {}) {
       checks.push({ name: 'hyperframes-browser', fullOnly: true, ok, detail: set ? `${set}${ok ? '' : ' (no such file)'}` : 'not set (no Chrome download for Linux on ARM)', fix: ok ? null : `export HYPERFRAMES_BROWSER_PATH="${b.chromiumPath}"` });
     }
   }
-  return { machine: m, read: m.file, path: 'app', quickMode: Boolean(quickOk), ready: checks.every((c) => c.ok || c.fullOnly),
+  return { machine: m, read: m.file, path: 'app', playwright: pwVersion, quickMode: Boolean(quickOk), ready: checks.every((c) => c.ok || c.fullOnly),
     fullModeReady: checks.every((c) => c.ok), checks };
 }
 
@@ -114,6 +114,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     console.log(`path: ${r.path === 'recorded' ? 'recorded mode (no Playwright or browser needed)' : 'hands-free (records the app)'}`);
     console.log(`read: ${path.join(path.dirname(here), r.read)}`);
     for (const c of r.checks) console.log(`${c.ok ? 'ok  ' : c.fullOnly ? 'FULL MODE NEEDS' : 'MISSING'} ${c.name}: ${c.detail}${c.fix ? `\n        fix: ${c.fix}` : ''}`);
+    if (r.path === 'app' && r.playwright && !r.quickMode) console.log(`QUICK MODE NEEDS playwright 1.64 or newer (this is ${r.playwright}); Full mode is fine`);
     console.log(r.ready ? `ready: yes${r.fullModeReady ? '' : ' (Full mode also needs the line above)'}` : 'ready: no (ask the user before installing anything)');
   }
 }

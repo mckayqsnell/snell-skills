@@ -9,6 +9,7 @@
 // .demo-run.json is the run's own list. Add to it as you go:
 //   node recorder/cleanup.mjs --add-session <name>   a playwright-cli session you opened (-s=<name>)
 //   node recorder/cleanup.mjs --add-scratch <path>   a one-off file or folder to delete at the end
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
@@ -47,7 +48,7 @@ function closeSession(s) {
 for (const s of run.sessions) {
   if (!SAFE_SESSION.test(s)) { done.push(`skipped session ${JSON.stringify(s)}: not a plain name`); continue; }
   // playwright-cli exits 0 for a session that is already closed, so a failure here is real (not on PATH, say).
-  if (!dry) { try { closeSession(s); } catch (e) { done.push(`could not close session ${s}: ${e.code || e.message} (close it by hand)`); continue; } }
+  if (!dry) { try { closeSession(s); } catch (e) { done.push(`could not close session ${s}: ${e.code || (e.status != null ? `exit ${e.status}` : String(e.message).split("\n")[0])} (close it by hand)`); continue; } }
   done.push(`closed session ${s}`);
 }
 // HyperFrames keeps snapshot PNGs here; its check's warm-up Chrome exits on its own a few minutes later.

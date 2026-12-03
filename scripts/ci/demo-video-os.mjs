@@ -39,6 +39,16 @@ if (process.argv.includes('--want')) {
   if (!r.ready) wrong.push(`not ready: ${r.checks.filter((c) => !c.ok && !c.fullOnly).map((c) => `${c.name} (${c.detail})`).join(', ')}`);
   if (wrong.length) { bad++; console.error(`❌ this machine: ${wrong.join('; ')}`); } else console.log(`✅ this machine: ${r.machine.label} → ${r.read}, ready`);
 }
+// tool-path.mjs: the folders winget, npm and a hand-unzipped ffmpeg use are added once, after what is already there.
+const { extraDirs, withExtraDirs } = await import(pathToFileURL(path.join(skill, 'scripts/tool-path.mjs')).href);
+{
+  const env = { LOCALAPPDATA: 'L', APPDATA: 'A', ProgramFiles: 'P' };
+  const real = new Set([path.join('L', 'Microsoft', 'WinGet', 'Links'), path.join('L', 'ffmpeg', 'ffmpeg-8.0-essentials_build', 'bin'), path.join('A', 'npm')]);
+  const got = extraDirs(env, (p) => real.has(p), (p) => (p === path.join('L', 'ffmpeg') ? ['ffmpeg-8.0-essentials_build'] : []));
+  const joined = withExtraDirs(`C:\\Windows;${path.join('A', 'npm').toUpperCase()}`, got);
+  const ok = got.length === 3 && joined.startsWith('C:\\Windows;') && joined.split(';').length === 4;
+  if (!ok) { bad++; console.error(`❌ tool-path: got ${JSON.stringify(got)} → ${joined}`); } else console.log('✅ tool-path adds winget, npm and unzipped-ffmpeg folders once');
+}
 // Recorded mode drives no app: its check must never ask for Playwright or a browser.
 const rec = await checkSetup({ recorded: true });
 const extra = rec.checks.map((c) => c.name).filter((n) => n !== 'ffmpeg');

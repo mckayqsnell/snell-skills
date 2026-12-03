@@ -1,6 +1,7 @@
 // Brightness peaks in a region of a clip, to find the real frame an animation lands on (a flash, a slam, a toast).
 //   node recorder/peaks.mjs <video> <from> <len> <crop w:h:x:y>
 // DOM marks often fire before the pixels change; sync sound and cuts to what the frames show.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

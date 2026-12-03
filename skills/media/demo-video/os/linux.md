@@ -4,7 +4,7 @@ Setup for Linux, including WSL and containers. `check-setup.mjs` sent you here; 
 
 ## Install what's missing
 
-Ask the user before you install anything. A fix line that starts with `sudo` needs root. If `sudo -n true` works, run it. If sudo asks for a password, give the user the exact command to run themselves (in Claude Code they can type `! <command>`), and wait. If you're already root (common in a container), the check leaves `sudo` off. If there's no `sudo` and you aren't root, ask the user to run the line as root.
+Ask the user before you install anything, and say in one plain line what each piece is for (SKILL.md step 2). A fix line that starts with `sudo` needs root. If `sudo -n true` works, run it. If sudo asks for a password, give the user the exact command to run themselves (in Claude Code they can type `! <command>`), and wait. If you're already root (common in a container), the check leaves `sudo` off. If there's no `sudo` and you aren't root, ask the user to run the line as root.
 
 | Missing | Install |
 |---|---|
@@ -22,5 +22,5 @@ Run `node <skill>/scripts/check-setup.mjs` again until it prints `ready: yes`.
 - Nothing needs a screen: recording, sheets and renders all run headless, so a server or a container works.
 - Alpine and other musl distros can't run Playwright's browsers. Use a Debian or Ubuntu image.
 - **In Docker:** Playwright starts Chromium with `--disable-dev-shm-usage`, so the small default `/dev/shm` is fine. As root, Chromium runs without its sandbox (Playwright's default). The MP4 lands in the container: tell the user where, or record into a mounted folder.
-- **In WSL:** keep the workspace on the Linux side (`~/…`), not under `/mnt/c`; files there are slow. Show the result with `explorer.exe .` from the renders folder. An app running on Windows is reachable from WSL at `localhost` only with mirrored networking (`networkingMode=mirrored` in `%UserProfile%\.wslconfig`); otherwise run the app inside WSL too.
+- **In WSL:** Node, ffmpeg and Playwright must be installed inside WSL: the Windows ones don't count. Keep the workspace on the Linux side (`~/…`), not under `/mnt/c`; files there are slow. Show the result with `explorer.exe .` from the renders folder. An app running on Windows is reachable from WSL at `localhost` only with mirrored networking (`networkingMode=mirrored` in `%UserProfile%\.wslconfig`); otherwise run the app inside WSL too.
 - Show the user the result with `xdg-open renders/<app>-demo.mp4` on a desktop, or give the path.

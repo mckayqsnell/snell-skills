@@ -11,6 +11,7 @@
 //                                                       writes assets/audio/<track>-voice.wav and voice/<track>-fit.json
 // Providers: kokoro (HyperFrames' own, small, any OS), ming and fish (mlx-audio, Apple Silicon only), elevenlabs (paid,
 // opt-in, needs ELEVENLABS_API_KEY). A recording of the user's own voice ("me") only ever goes to a local model.
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

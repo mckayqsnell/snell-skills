@@ -33,7 +33,13 @@ Then follow the path. **Recorded mode:** step 2 with `--recorded`, then [`refere
 
 ## 2. Check the machine and the tools
 
-Check and install only what the path and mode from step 1 need: never install a tool that path doesn't use. Run `node <skill>/scripts/check-setup.mjs` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg only. It prints the OS, the one setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`), and `ok` or `MISSING` for ffmpeg, Playwright and a browser it really starts, each with the fix for this OS. Read only that OS file and follow it: it says how to install what's missing (ask the user first) and what is different on that OS. Run the check again until it prints `ready: yes`.
+Check and install only what the path and mode from step 1 need: never install a tool that path doesn't use.
+
+- **Node first.** The checks are Node scripts. If `node --version` fails, Node is missing (Claude Code doesn't need it, so many machines have none). Ask, then install it: Windows `winget install -e --id OpenJS.NodeJS.LTS`, Mac `brew install node`, Linux the distro's `nodejs` package or nvm.
+- **Say what each install is, in plain words,** one line each, then ask once for all of them: ffmpeg makes and cuts the video files (about 100 MB); Playwright drives a browser out of sight, so it never touches the user's screen; HyperFrames does the polished edit.
+- **Behind a company network,** a download that fails with a certificate or timeout error needs the company's proxy settings: ask the user to get them from IT. Never turn off certificate checks.
+
+Run `node <skill>/scripts/check-setup.mjs` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg only. It prints the OS, the one setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`), and `ok` or `MISSING` for ffmpeg, Playwright and a browser it really starts, each with the fix for this OS. Read only that OS file and follow it: it says how to install what's missing (ask the user first) and what is different on that OS. Run the check again until it prints `ready: yes`.
 
 **Full** mode needs the HyperFrames plugin, which is a Claude plugin, not a system tool: check that the `hyperframes:hyperframes` skill is listed. If not, suggest `claude plugin marketplace add heygen-com/hyperframes`, then `claude plugin install hyperframes@hyperframes`; until then, offer **Quick** mode. Quick mode never needs the plugin. Recorded mode transcribes with HyperFrames' command-line tool (`npx hyperframes`, in either mode): it downloads on first use, so tell the user.
 

@@ -15,6 +15,7 @@
 // and less than 0.4 s of pause) is flagged, because a splice there is what viewers hear. --check prints the snapped plan and changes nothing.
 // Writes assets/clips/<out>.mp4 (video and cleaned voice), assets/data/<out>.js (segments, words remapped to the
 // cut) and assets/data/<out>.json (segments, for srctime.mjs).
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

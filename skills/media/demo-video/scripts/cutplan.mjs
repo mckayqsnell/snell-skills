@@ -6,6 +6,7 @@
 //   node recorder/cutplan.mjs page [cut/edl.json]               cut/plan.html: each kept piece with a frame, what it
 //                                                               says and any flag, plus the length
 // Everything stays on this machine: transcription runs locally through HyperFrames (Parakeet or whisper).
+import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
