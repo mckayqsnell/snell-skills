@@ -18,7 +18,7 @@ Ask the user before you install anything, and say in one plain line what each pi
 |---|---|
 | node | `winget install -e --id OpenJS.NodeJS.LTS --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity`. It installs for every user, so Windows shows an admin prompt: tell the user before, and if they have no admin rights, IT has to install it (or allow it in Company Portal). HyperFrames needs Node 22.19 or newer; the LTS is fine. Claude Code's shell won't see the new `node` until it restarts: until then run it by its full path, `"/c/Program Files/nodejs/node.exe"` in Git Bash (`& "C:\Program Files\nodejs\node.exe"` in PowerShell). |
 | ffmpeg | `winget install -e --id Gyan.FFmpeg --scope user --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity` (it brings `ffprobe`; no admin needed; a few hundred MB on disk). The two `--accept` flags agree to winget's and the package's terms for the user, so say so when you ask. The scripts find it right away, with no restart: they also look in winget's own folder. |
-| playwright | `npm install -g @playwright/cli` (no admin needed). |
+| playwright | `npm install -g @playwright/cli@latest` (no admin needed). |
 | transcriber | Recorded mode and voiceover listen to the audio with HyperFrames. On Windows only its Parakeet model works out of the box (the other, whisper, would be built from source): `npx hyperframes models install parakeet`, one time, about 640 MB. Windows on ARM laptops can't run it yet: say so and skip the steps that transcribe. |
 | browser | The recorder uses Chrome, then Edge (always on Windows 10 and 11), then Playwright's own Chromium. If none starts: `playwright-cli install-browser chromium`. |
 
