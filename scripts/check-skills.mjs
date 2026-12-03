@@ -8,9 +8,10 @@
 //     https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short
 //
 //   node scripts/check-skills.mjs links
-//     Every path the SKILL.md names under references/, platforms/, scripts/, tools/ or os/
-//     exists in the skill's folder, and every relative Markdown link
-//     ([text](file.md)) points at a file that exists.
+//     In every Markdown file of a skill (not its built kit/): each path named under
+//     references/, platforms/, scripts/, tools/ or os/ exists in the skill's folder,
+//     each relative Markdown link ([text](file.md)) and each `../path` in backticks
+//     points at a file that exists, and a tool note's `other-note.md` is a sibling.
 //
 //   node scripts/check-skills.mjs docs
 //     Every skill folder is named in README.md, in plugin.json's description
@@ -84,14 +85,26 @@ if (mode === 'links') {
   // globs (*) stop the match, so they are never checked.
   const TOKEN = /(?<![\w./<>{}$-])(?:<skill>\/|"?\$\{?CLAUDE_SKILL_DIR\}?"?\/|\.\/)?((?:references|platforms|scripts|tools|os)\/[\w./-]*[\w-])(?![\w<*{]|\.[*{])/g;
   const LINK = /(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  // A `../path` in backticks, and in a tools/ note a bare lowercase `name.md` (another tool note;
+  // upper-case names like `AGENTS.md` are files a tool writes).
+  const UP = /`((?:\.\.\/)+[\w./-]*[\w-]\.(?:md|mjs|js))`/g;
+  const SIBLING = /`([a-z][\w-]*\.md)`/g;
+  const mdFiles = execFileSync('git', ['ls-files', 'skills/*/*/*.md', 'skills/*/*/**/*.md'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter((f) => f && !/^skills\/[^/]+\/[^/]+\/kit\//.test(f));
   let checked = 0;
-  for (const file of skillFiles) {
+  for (const file of [...new Set(mdFiles)]) {
     const dir = path.dirname(path.join(ROOT, file));
+    const skillDir = path.join(ROOT, ...file.split('/').slice(0, 3));
+    const isTool = /^skills\/[^/]+\/[^/]+\/tools\//.test(file);
     const lines = fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n');
     let inFence = false;
     lines.forEach((line, i) => {
       if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
       for (const [, rel] of line.matchAll(TOKEN)) {
+        checked++;
+        if (!fs.existsSync(path.join(skillDir, rel))) fail(file, i + 1, `names ${rel}, but ${path.relative(ROOT, path.join(skillDir, rel))} does not exist`, rel);
+      }
+      for (const [, rel] of [...line.matchAll(UP), ...(isTool ? line.matchAll(SIBLING) : [])]) {
         checked++;
         if (!fs.existsSync(path.join(dir, rel))) fail(file, i + 1, `names ${rel}, but ${path.relative(ROOT, path.join(dir, rel))} does not exist`, rel);
       }
@@ -107,7 +120,7 @@ if (mode === 'links') {
       }
     });
   }
-  if (problems.length === 0) console.log(`  ${checked} paths and links in ${skillFiles.length} SKILL.md files resolve`);
+  if (problems.length === 0) console.log(`  ${checked} paths and links in ${mdFiles.length} skill Markdown files resolve`);
 }
 
 if (mode === 'docs') {

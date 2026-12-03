@@ -32,6 +32,6 @@ Then load `<dir>/auth.json` headless (`playwright-cli -s=<name> state-load <dir>
 - **Set `<app origin>`** in the script to the app's origin. If the tab lands anywhere else (often a Google, Okta or GitHub sign-in page), the script stops before copying anything: delete `<dir>/auth.json` at once, and ask the user to sign in to the app in Chrome or give a test login. If the app's API is on another host, add its URL to the `cookies([...])` list.
 - **Never run plain `state-save` while attached:** it writes every cookie in the user's Chrome to disk.
 - **Keep it short.** Touch only the tab you opened, and close it and the attach as soon as the file is written.
-- **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. Still signed out after loading it: stop and ask the user for a test login.
-- `auth.json` holds live cookies: delete it at clean-up unless the user asks to keep it, and never put it in a report or the repo. Never type a real password.
+- **It doesn't carry** sessionStorage, IndexedDB or a sign-in tied to the device. Still signed out after loading it: stop and ask the user for a test login, or for a yes to test in their visible Chrome.
+- `auth.json` holds live cookies: delete it at clean-up unless the user asks to keep it, and never put it in a report or the repo.
 - Each `attach --extension` opens a tab in a "Playwright" tab group in the user's Chrome. Close every tab you opened there (`tab-list`, then `tab-close <n>`), then the attach; leave the user's own tabs alone.

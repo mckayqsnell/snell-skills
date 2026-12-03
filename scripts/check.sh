@@ -14,8 +14,8 @@
 #                     and plugin.json's "skills" list names every group folder
 #   - frontmatter     each SKILL.md's frontmatter is valid YAML, its name matches
 #                     its folder, and its description fits Claude Code's 1,536-char cap
-#   - links           every references/, platforms/, scripts/, tools/ and os/ path a
-#                     SKILL.md names, and every relative Markdown link, exists
+#   - links           every references/, platforms/, scripts/, tools/ and os/ path, relative
+#                     Markdown link and ../ path in a skill's Markdown files exists
 #   - skill-docs      every skill folder is named in README.md and in the
 #                     plugin.json and marketplace.json descriptions
 #   - shellcheck      shellcheck passes on every tracked .sh file
@@ -210,7 +210,7 @@ pattern='/Users/[A-Za-z]|/home/[a-z][a-z0-9_-]*/|obsidian-vault|[A-Za-z0-9._%+-]
 }
 
 step_tests() {
-  node --test scripts/sync-kit.test.mjs scripts/sync-shared.test.mjs kit-src/vocab-check.test.mjs kit-src/kit-js.test.mjs scripts/demo-video.test.mjs
+  node --run test   # the list lives in package.json's "test" script
 }
 
 step_kit-sync() {

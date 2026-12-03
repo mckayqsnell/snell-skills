@@ -391,13 +391,8 @@ copy, and a script keeps the copies the same.
 
 **The source.** `shared/<group>/` mirrors a skill folder. `shared/media/os/linux.md`
 is copied to `os/linux.md` in every skill the group lists. The groups and their
-skills are in `shared/sync.config.json`:
-
-- `common`: `tools/install.md` (ask first, install the latest release, read
-  the release notes), `tools/playwright-cli.md` and `tools/chrome-signin.md`. Used by e2e-test and
-  demo-video.
-- `media`: `os/*.md`, `tools/ffmpeg.md`, `tools/hyperframes.md`,
-  `tools/transcribe.md` and the shared scripts. Used by demo-video.
+skills are in `shared/sync.config.json`; a group's files are whatever is in
+`shared/<group>/`.
 
 Each third-party tool has its own file in `tools/`, so a skill can swap a tool
 or add a second one by writing one file and changing a line or two in its
@@ -411,7 +406,8 @@ edit, and it lets the sync find a copy whose source was renamed or removed.
 **The sync.** `scripts/sync-shared.mjs` (run with `pnpm run shared`) checks the
 config and the marker lines, then copies each changed file into each skill (a
 temp file and a rename, so a reader never sees half a file) and deletes stale
-copies. A skill's own files are never touched. With `--check` it compares only;
+copies. It refuses to overwrite a skill's own file (one with no marker line)
+at a shared path. With `--check` it compares only;
 CI runs that on every pull request (`shared-sync`). The exit codes are the kit
 sync's. `scripts/sync-shared.test.mjs` tests it on a fake repo.
 

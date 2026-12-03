@@ -57,6 +57,19 @@ describe("sync, then check", () => {
     assert.equal(await readFile(join(root, "skills/g/a/scripts/own.mjs"), "utf8"), "// mine\n");
   });
 
+  it("refuses to overwrite a skill's own file at a shared path", async () => {
+    await put("skills/g/a/tools/install.md", "# my own notes\n");
+    assert.equal(await go(), EXIT.USAGE);
+    assert.ok(said(/skills\/g\/a\/tools\/install\.md has no marker line/));
+    assert.equal(await readFile(join(root, "skills/g/a/tools/install.md"), "utf8"), "# my own notes\n");
+  });
+
+  it("reads a marker line that ends in CRLF", async () => {
+    await put("shared/media/os/macos.md", `${markerFor("media", "os/macos.md")}\r\n# macOS\r\n`);
+    assert.equal(await go(), EXIT.OK);
+    assert.equal(await go(["--check"]), EXIT.OK);
+  });
+
   it("copies the executable bit", async () => {
     await chmod(join(root, "shared/media/scripts/tool.mjs"), 0o755);
     await go();
@@ -102,6 +115,12 @@ describe("bad sources and config are refused", () => {
   it("a marker naming another path", async () => {
     await put("shared/media/os/macos.md", `${markerFor("media", "os/linux.md")}\n`);
     assert.equal(await go(), EXIT.USAGE);
+  });
+
+  it("a file type that can't carry the marker", async () => {
+    await put("shared/media/scripts/x.py", "# python\n");
+    assert.equal(await go(), EXIT.USAGE);
+    assert.ok(said(/only \.md, \.mjs and \.js files/));
   });
 
   it("a shared folder the config doesn't list", async () => {

@@ -3,7 +3,7 @@
 Two local voices that run through mlx-audio on an Apple Silicon Mac. Providers `ming` and `fish` in `voice/script.json`.
 
 - **Ming-3.0:** 5 tested presets (`US_Emma`, `US_James`, `US_Stella`, `UK_George`, `UK_Charlotte`), or a voice from a description: put `"instruct": "A calm man in his forties, warm and unhurried"` in the script instead of `voice`. About 3× faster than real time after a 3 s load.
-- **Fish Drama 3:** no presets of its own; it copies a voice: `"voice": "ming:UK_Charlotte"` (a Ming preset) or `"me"`. Takes a delivery style: `"style": "warm, friendly narrator"`. A style can't set an accent: for one, copy a voice that has it. 1–2× real time after a 10 s load. Say its license (free for business only under $500k a year in revenue) before offering it for work videos.
+- **Fish Drama 3:** no presets of its own; it copies a voice: `"voice": "ming:UK_Charlotte"` (a Ming preset) or `"me"`. Takes a delivery style: `"style": "warm, friendly narrator"`. A style can't set an accent: for one, copy a voice that has it. 1–2× real time after a 10 s load.
 
 ## Set up
 

@@ -6,8 +6,8 @@ Notes for agents and people working on this repo. Installs only load the
 
 ## Layout
 
-- `skills/<group>/<skill>/SKILL.md`: one folder per skill. Groups are `dev`,
-  `html`, `media` and `tools`. The `name:` in the frontmatter matches the folder.
+- `skills/<group>/<skill>/SKILL.md`: one folder per skill. The `name:` in the
+  frontmatter matches the folder.
 - `kit-src/`: the source of the html kit. Each html skill ships a built copy
   in its `kit/` folder.
 - `shared/<group>/`: tool notes, OS notes and media scripts that more than one
@@ -38,10 +38,6 @@ Notes for agents and people working on this repo. Installs only load the
 - [ ] The descriptions in `.claude-plugin/plugin.json` and
       `.claude-plugin/marketplace.json`.
 - [ ] `shared/sync.config.json`, if the skill uses shared files.
-- [ ] A new group: add it to the `"skills"` list in `plugin.json`.
 - [ ] `docs/how-it-works.md`, where it applies.
 - [ ] This file, if a rule changed.
 - [ ] A changeset.
-
-`bash scripts/check.sh --only skill-docs` fails while a skill folder is
-missing from README.md or the plugin descriptions.

@@ -18,7 +18,7 @@ playwright-cli -s=e2e open http://localhost:3000   # ledger: session e2e
 **Signing in**, best first:
 
 1. A test login URL or seed user from the project (README, seed files, `.env.example`). Visit it, then `playwright-cli -s=e2e state-save "$SCRATCH/auth.json"` so later sessions start signed in with `state-load`.
-2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login: `../tools/chrome-signin.md` (session and files on the ledger), then `playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto <app url>`. Still signed out: stop and ask the user for a test login, or for a yes to test in their visible Chrome.
+2. **The user's real sign-in, carried into your headless session.** Only when the app needs their real account and there is no test login: `../tools/chrome-signin.md` (session and files on the ledger), then `playwright-cli -s=e2e state-load "$SCRATCH/auth.json"; playwright-cli -s=e2e goto <app url>`.
 
 Never type a real password. If neither way works, ask the user.
 

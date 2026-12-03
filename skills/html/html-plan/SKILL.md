@@ -69,7 +69,7 @@ A question you can answer by reading the code is not a question. Read the code.
 | Open questions (open): only what nobody can answer yet | only if any | if any | if any |
 | Glossary (folded): the hover terms, in a `dl.glossary` | only with 5+ hover terms | only with 5+ hover terms | only with 5+ hover terms |
 
-5. **Terms: hover cards only, and few of them** (0 to 5 on most pages), as "Know the reader" in HOUSE-STYLE.md says. Never define basic engineering words.
+5. **Terms:** hover cards only, 0 to 5 on most pages ("Know the reader" in HOUSE-STYLE.md).
 6. **Real over drawn.** Real paths and line numbers for code that exists. Code that does not exist yet says "(sketch)" in its title. Quote the user's own words; don't reword them.
 7. **Models in the build split** come from `settings.md`: by default the latest Opus on medium leads and the latest Sonnet on medium builds.
 8. A plan can hold a small drawing where it helps the user decide. If they need a lesson, link out: "→ /html-explain message queues".
@@ -93,6 +93,6 @@ Hand-written SVG, from the toolbox in HOUSE-STYLE.md: flat reference drawings, i
 
 ## 6. Check, then hand over
 
-1. **Check it** the way "Check before you hand over" in HOUSE-STYLE.md says: the headless browser check (or a read-through), no `{{` left, and `node kit/vocab-check.mjs plans/<page>.html --level <N>` with no `WARN`. Then open it for the user.
+1. Run "Check before you hand over" in `kit/HOUSE-STYLE.md` on `plans/<page>.html`.
 2. **Tell the user in 2 lines:** the path, the size, and what you need ("3 decisions need your pick").
 3. **Act on the response** when it comes back. Apply the picks and notes, update Progress, and send the page again if the shape changed. Then build.

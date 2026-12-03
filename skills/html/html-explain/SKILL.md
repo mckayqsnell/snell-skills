@@ -64,7 +64,7 @@ Mix them. Use what this topic needs and skip the rest. **Two explain pages shoul
 - **Sections that each say one idea.** The `h2` is the takeaway as a plain sentence ("A cache trades freshness for speed"), not a label ("Caching"). 3–7 of them is usual.
 - **A worked example with numbers** when the topic has numbers. Made-up numbers are fine if the example says so.
 - **Facts checked** (step 3), with sources in a folded "Sources" section when you looked anything up.
-- **Terms: hover cards only, and few of them** (0 to 5 on most pages), as "Know the reader" in HOUSE-STYLE.md says. Never define basic engineering words. A glossary entry alone explains nothing: define each term in place.
+- **Terms:** hover cards only, 0 to 5 on most pages ("Know the reader" in HOUSE-STYLE.md).
 - **Say where it simplifies.** Every picture, drawing or scene leaves something out. Say what, in one line near it, so it doesn't mislead later.
 - **A bigger idea** (`.idea`) when a detail ties to something that holds elsewhere.
 - **End with:** a recap (3–5 takeaways), then "Questions you might have". Add a folded glossary only when the page has 5 or more hover terms.
@@ -79,9 +79,9 @@ Near the end, answer what a sharp reader would ask next. Write 4–8 questions: 
 
 ## 5. Check, then hand over
 
-1. **Check it** the way "Check before you hand over" in HOUSE-STYLE.md says: the headless browser check (or a read-through), no `{{` left, and `node kit/vocab-check.mjs <page> --level <N>` with no `WARN`. For `for:"…"` a non-technical reader, aim higher than N.
+1. Run "Check before you hand over" in `kit/HOUSE-STYLE.md`. For `for:"…"` a non-technical reader, aim higher than the word-check level.
 2. On top of that: press Play on a scene and watch it to the end, and open one question.
-3. Open it for the user, and tell them the path in one line.
+3. Tell the user the path in one line.
 
 ## 6. keep: save the HTML and a PDF
 

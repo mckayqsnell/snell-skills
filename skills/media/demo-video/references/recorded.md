@@ -36,7 +36,7 @@ Write `cut/edl.json` from `cut/transcript.md` and the vital features ([`edl.mjs`
 
 Then `node recorder/edl.mjs --check`. It snaps every edge to the quietest point near a word edge, prints what each piece says from first to last word, and flags joins inside a phrase, any edge that still lands in sound, and speech inside a sped-up piece. Fix every flag, or say in `SPEC.md` why it stays.
 
-- Word times drift (0.3–0.8 s is common), so the sound decides. When a flag says an edge lands in sound, look at the levels around it (`../tools/ffmpeg.md` "Levels"), pick the quiet spot by hand, and set `"exact": true` on that piece so the edges stay as written.
+- Word times drift (`../tools/transcribe.md`), so the sound decides. When a flag says an edge lands in sound, look at the levels around it (`../tools/ffmpeg.md` "Levels"), pick the quiet spot by hand, and set `"exact": true` on that piece so the edges stay as written.
 - Give the reasons for what you left out in `"drop": [{ "take": "t1", "from": 73, "to": 80, "why": "names a customer" }]`: the plan page shows them.
 
 ## 4. The user approves the plan

@@ -7,9 +7,6 @@
 // source ("Synced from shared/<group>/<path> ..."), so a copy says where to edit it, and a copy whose source is gone
 // is found and removed.
 //
-// shared/ is the only place to edit these files. A skill's copy is overwritten by the next sync, and CI fails
-// while it differs.
-//
 // Usage:
 //   node scripts/sync-shared.mjs            update every copy
 //   node scripts/sync-shared.mjs --check    compare only; change nothing
@@ -27,15 +24,17 @@ import { EXIT, KitError, compare, exists, makeLogger, snapshot, validateTargets 
 const CONFIG = "shared/sync.config.json";
 // The first line of every shared file: `<!-- Synced from shared/<group>/<path> by pnpm run shared: edit it there. -->`
 // in Markdown, `// Synced from ...` in a script.
-export const MARKER = /^(?:<!--|\/\/) Synced from shared\/([\w-]+)\/(\S+) by pnpm run shared: edit it there\./;
+const MARKER = /^(?:<!--|\/\/) Synced from shared\/[\w-]+\/\S+ by pnpm run shared: edit it there\./;
 export const markerFor = (group, rel) => {
   const text = `Synced from shared/${group}/${rel} by pnpm run shared: edit it there.`;
   return rel.endsWith(".md") ? `<!-- ${text} -->` : `// ${text}`;
 };
-const firstLine = async (file) => (await readFile(file, "utf8")).split("\n", 1)[0];
+const firstLine = async (file) => (await readFile(file, "utf8")).split(/\r?\n/, 1)[0];
+// Only these file types can carry the marker line as a comment.
+const SYNCABLE = /\.(md|mjs|js)$/;
 
 // Read the config and every group's files: [{ name, files: Map<rel, { hash, exec }>, targets }].
-export async function loadShared(root) {
+async function loadShared(root) {
   const configPath = join(root, CONFIG);
   let config;
   try {
@@ -58,6 +57,7 @@ export async function loadShared(root) {
     const files = await snapshot(join(root, "shared", name));
     if (!files.size) throw new KitError(`shared/${name}/ holds no files`);
     for (const rel of files.keys()) {
+      if (!SYNCABLE.test(rel)) throw new KitError(`shared/${name}/${rel}: only .md, .mjs and .js files can carry the marker line`);
       const want = markerFor(name, rel);
       if ((await firstLine(join(root, "shared", name, rel))) !== want) throw new KitError(`shared/${name}/${rel} must start with this line:\n${want}`);
     }
@@ -79,9 +79,10 @@ export async function loadShared(root) {
 async function plan(root, groups) {
   const skills = new Map();
   const top = join(root, "skills");
-  for (const g of (await exists(top)) ? await readdir(top, { withFileTypes: true }) : []) {
+  const sorted = async (dir) => (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const g of (await exists(top)) ? await sorted(top) : []) {
     if (!g.isDirectory()) continue;
-    for (const n of await readdir(join(top, g.name), { withFileTypes: true })) {
+    for (const n of await sorted(join(top, g.name))) {
       const dir = join(top, g.name, n.name);
       if (n.isDirectory() && (await exists(join(dir, "SKILL.md")))) skills.set(`skills/${g.name}/${n.name}`, { dir, want: new Map() });
     }
@@ -98,7 +99,7 @@ async function plan(root, groups) {
 async function stale(dir, want, have) {
   const out = [];
   for (const rel of have.keys()) {
-    if (want.has(rel) || rel.startsWith("kit/") || !/\.(md|mjs|js)$/.test(rel)) continue;
+    if (want.has(rel) || rel.startsWith("kit/") || !SYNCABLE.test(rel)) continue;
     if (MARKER.test(await firstLine(join(dir, rel)))) out.push(rel);
   }
   return out.sort();
@@ -143,15 +144,17 @@ export async function run(argv, { root: rootIn, log: logIn } = {}) {
   try {
     const root = await realpath(rootIn ?? join(dirname(fileURLToPath(import.meta.url)), ".."));
     const skills = await plan(root, await loadShared(root));
-    const used = [...skills.values()].filter((k) => k.want.size).length;
-    let drift = 0, updated = 0;
+    let drift = 0, updated = 0, same = 0;
     for (const [rel, { dir, want }] of skills) {
       const have = await snapshot(dir);
       const diff = compare(want, new Map([...have].filter(([f]) => want.has(f))));
       for (const list of [diff.added, diff.changed]) list.sort();
       const gone = await stale(dir, want, have);
       if (diff.same && !gone.length) {
-        if (want.size) log.info(`✅ ${rel} is up to date (${want.size} shared files)`);
+        if (want.size) {
+          same++;
+          log.info(`✅ ${rel} is up to date (${want.size} shared files)`);
+        }
         continue;
       }
       const what = [diff.added.length && `missing: ${diff.added.join(", ")}`, diff.changed.length && `changed: ${diff.changed.join(", ")}`,
@@ -160,6 +163,12 @@ export async function run(argv, { root: rootIn, log: logIn } = {}) {
         drift++;
         log.error(`${rel} differs from shared/ (${what})`);
         continue;
+      }
+      // A file at a shared path without the marker is the skill's own: never overwrite it.
+      for (const f of diff.changed.map((c) => c.replace(/ \(executable bit\)$/, ""))) {
+        if (!MARKER.test(await firstLine(join(dir, ...f.split("/"))))) {
+          throw new KitError(`${rel}/${f} has no marker line, so it is the skill's own file: rename it or the file in shared/ (a copy you edited by hand: delete it, then sync)`);
+        }
       }
       for (const f of [...diff.added, ...diff.changed.map((c) => c.replace(/ \(executable bit\)$/, ""))]) {
         const w = want.get(f);
@@ -179,7 +188,7 @@ export async function run(argv, { root: rootIn, log: logIn } = {}) {
       log.error(`${drift} skills are out of date. Run: pnpm run shared   (never edit a shared copy in a skill; edit shared/)`);
       return EXIT.DRIFT;
     }
-    log.info(values.check ? `✅ all ${used} skills that use shared/ match it` : `✅ done: ${updated} updated, ${used - updated} already up to date`);
+    log.info(values.check ? `✅ all ${same} skills that use shared/ match it` : `✅ done: ${updated} updated, ${same} already up to date`);
     return EXIT.OK;
   } catch (e) {
     if (e instanceof KitError) {

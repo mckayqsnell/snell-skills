@@ -13,7 +13,7 @@
 
 Agent skills for the jobs I kept asking Claude to do.
 
-When I catch myself asking an agent for the same thing again and again, I write it down once as a skill and put it here. It started with plans and explainers I can actually read. Now it covers testing, demo videos and file conversion. They're free: take what helps.
+When I catch myself asking an agent for the same thing again and again, I write it down once as a skill and put it here. It started with plans and explainers I can actually read. Now it covers testing, demo videos and file conversion.
 
 ## The skills
 
@@ -102,10 +102,9 @@ Ask in plain words, or call a skill by name:
 
 ## Requirements
 
-- **An agent that reads skills.** Most skills are just instructions.
 - **Node.js** for the skills' helper scripts.
 - **[`playwright-cli`](https://playwright.dev/agent-cli/introduction)** (`npm install -g @playwright/cli`) for e2e-test, demo-video and the page checks. It always runs headless, so no window takes your mouse.
-- **ffmpeg** for demo-video, and **uv** for to-markdown. The skills check for these and ask before installing anything.
+- **ffmpeg** for demo-video (it checks and asks before installing), and **uv** for to-markdown.
 
 <details>
 <summary><strong>Optional settings</strong></summary>
