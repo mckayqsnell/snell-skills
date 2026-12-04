@@ -27,7 +27,7 @@ When I catch myself asking an agent for the same thing again and again, I write 
 | [e2e-test](skills/dev/e2e-test/SKILL.md) | Tests what you just built in the real app, headless, and reports pass/fail with screenshots. |
 | **Video** | |
 | [demo-video](skills/media/demo-video/SKILL.md) | Makes a polished demo video of your app, hands-free, or from a recording you made. |
-| edit-video *(coming soon)* | Interviews you first, then turns long footage into a trimmed video, chapters, clips and subtitles, on Windows, macOS or Linux. |
+| [edit-video](skills/media/edit-video/SKILL.md) | Interviews you first, then trims hours of footage you already have into one tight video, with chapters, topic clips and subtitles, on Windows, macOS or Linux. |
 | **Tools** | |
 | [to-markdown](skills/tools/to-markdown/SKILL.md) | Turns PDFs, Office files, images and audio into Markdown an agent can read. |
 
@@ -104,7 +104,7 @@ Ask in plain words, or call a skill by name:
 
 - **Node.js** for the skills' helper scripts.
 - **[`playwright-cli`](https://playwright.dev/agent-cli/introduction)** (`npm install -g @playwright/cli`) for e2e-test, demo-video and the page checks. It always runs headless, so no window takes your mouse.
-- **ffmpeg** for demo-video (it checks and asks before installing), and **uv** for to-markdown.
+- **ffmpeg** for demo-video and edit-video (they check and ask before installing), and **uv** for to-markdown.
 
 <details>
 <summary><strong>Optional settings</strong></summary>

@@ -16,7 +16,7 @@ The user talked through their app while recording the screen, maybe with their f
 
 Ask in menu rounds (`AskUserQuestion` when you have it), each question with your suggested pick first and one line on what each option costs. Skip what the call, the takes or the step 1 interview already answered.
 
-**Check the size first.** If the takes add up to more than about 30 minutes, or the transcript shows the user wants a tighter long video, chapters or topic clips rather than a short demo, it is an editing job: say so and hand it to the `edit-video` skill.
+**Check the size first.** If the takes add up to more than about 30 minutes, or the transcript shows the user wants a tighter long video, chapters or topic clips rather than a short demo, it is an editing job: say so and hand it to the `edit-video` skill, passing on what you already know (where the takes are, what she wants, the length, subtitles or cards). It makes its own work folder and transcript; nothing from here needs to carry over.
 
 - **Round 1: what it is for.** Who watches and what they should do after (one line, into `SPEC.md`). The length: suggest one from what the takes cover (most land at 60–120 s; a 10-minute recording rarely needs more than 2 minutes). **Which features are vital**: list the features you found in the transcript as a multi-select, your picks ticked.
 - **Round 2: the look.** The face: a round bubble (suggested, when there is a face), keep it as recorded, or none. Captions from their words: on or off. Music: none (suggested: a voice demo rarely needs it) or a quiet bed. The title line and what the end card asks for (a link, "try it", a contact).

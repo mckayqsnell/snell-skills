@@ -1,4 +1,3 @@
-// Synced from shared/media/scripts/find-playwright.mjs by pnpm run shared: edit it there.
 // Finds a Playwright install without hard-coded paths, in this order:
 //   1. PLAYWRIGHT_CORE (a path to a playwright-core or playwright package folder)
 //   2. the app's own copy (APP_DIR, else "app" in a demo-video workspace's demo-video.json, else the current folder)

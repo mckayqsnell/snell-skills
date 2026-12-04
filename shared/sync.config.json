@@ -1,6 +1,7 @@
 {
   "groups": {
-    "common": ["skills/dev/e2e-test", "skills/media/demo-video"],
-    "media": ["skills/media/demo-video"]
+    "common": ["skills/dev/e2e-test", "skills/media/demo-video", "skills/media/edit-video"],
+    "browser": ["skills/dev/e2e-test", "skills/media/demo-video"],
+    "media": ["skills/media/demo-video", "skills/media/edit-video"]
   }
 }

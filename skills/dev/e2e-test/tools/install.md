@@ -1,7 +1,7 @@
 <!-- Synced from shared/common/tools/install.md by pnpm run shared: edit it there. -->
 # Installing and updating tools
 
-The rules for every tool a skill installs. Each tool's own file (for example `playwright-cli.md`) has its install line.
+The rules for every tool a skill installs. Each tool's own file in this folder has its install line.
 
 - **Ask first, once.** Say in one plain line what each tool is for and roughly how big it is, then ask once for all of them. Many users are not technical. Install only what this run needs.
 - **Latest version.** Look up the current release before you install (`npm view <pkg> version`, `winget show <id>`, `brew info <name>`, the project's releases page) and install that, never a version from memory. A tool that is already there but behind: offer to update it.

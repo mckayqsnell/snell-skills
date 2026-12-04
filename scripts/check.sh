@@ -30,6 +30,9 @@
 #   - changeset       a branch that changes skills/ adds a changeset (compared with origin/main)
 #   - demo-video      the demo-video scripts cut a tiny ffmpeg clip and map its times
 #                     (skipped when skills/media/demo-video/ is not in the repo)
+#   - edit-video      the edit-video scripts run end to end on synthetic footage: preflight,
+#                     chunked words with a resume, the edit list, the render, chapters,
+#                     subtitles and clips (skipped when skills/media/edit-video/ is not there)
 #   - ci-steps        every step above runs in some job in .github/workflows/ci.yml
 #
 # A tool that is missing locally (shellcheck, ffmpeg) skips its step with a
@@ -40,7 +43,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
 
 BIN="$ROOT/node_modules/.bin"
-STEPS=(version validate skills-list frontmatter links skill-docs shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video ci-steps)
+STEPS=(version validate skills-list frontmatter links skill-docs shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video edit-video ci-steps)
 SKIPPED=()
 
 SCRATCH="$(mktemp -d)"
@@ -370,6 +373,16 @@ JSON
   ' "$out" "$ws/assets/data/talk.json"
 
   echo "✅ cut.mjs, srctime.mjs, peaks.mjs, sfx.mjs, voice.mjs place and edl.mjs work on test clips"
+}
+
+step_edit-video() {
+  if [ ! -d "$ROOT/skills/media/edit-video/scripts" ]; then
+    echo "  skills/media/edit-video/ is not in this checkout, nothing to test"
+    return 0
+  fi
+  need_cmd ffmpeg "macOS: brew install ffmpeg; Ubuntu: apt-get install ffmpeg; Windows: winget install Gyan.FFmpeg" || return 0
+  need_cmd ffprobe "comes with ffmpeg" || return 0
+  node scripts/ci/edit-video-run.mjs "$SCRATCH/edit-video"
 }
 
 step_ci-steps() {

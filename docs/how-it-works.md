@@ -385,14 +385,18 @@ an interrupted run.
 
 Some guidance and scripts serve more than one skill: how to install tools,
 `playwright-cli`, ffmpeg, HyperFrames, transcription, the OS setup files, and
-the media helper scripts (`check-setup.mjs`, `tool-path.mjs`,
-`find-playwright.mjs`, `transcribe.mjs`). Like the kit, each skill needs its own
+the media helper scripts (`check-setup.mjs`, `tool-path.mjs`, `cloud.mjs`,
+`transcribe.mjs`, `snap.mjs`, `phrases.mjs`). Like the kit, each skill needs its own
 copy, and a script keeps the copies the same.
 
 **The source.** `shared/<group>/` mirrors a skill folder. `shared/media/os/linux.md`
 is copied to `os/linux.md` in every skill the group lists. The groups and their
 skills are in `shared/sync.config.json`; a group's files are whatever is in
 `shared/<group>/`.
+A file only one skill uses stays in that skill, not in `shared/`: demo-video's
+`find-playwright.mjs` and `os/browser.md`, for example. `check-setup.mjs` loads
+`find-playwright.mjs` only when it is there, so a skill without it gets the
+check for recorded footage.
 
 Each third-party tool has its own file in `tools/`, so a skill can swap a tool
 or add a second one by writing one file and changing a line or two in its

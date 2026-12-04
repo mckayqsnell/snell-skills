@@ -1,4 +1,4 @@
-<!-- Synced from shared/common/tools/playwright-cli.md by pnpm run shared: edit it there. -->
+<!-- Synced from shared/browser/tools/playwright-cli.md by pnpm run shared: edit it there. -->
 # playwright-cli
 
 Drives a real browser from the shell: `open`, `snapshot` (the page as an accessibility tree with refs like `e15`), `click e15`, `screenshot --filename=…`, `run-code` for the full Playwright API, plus emulation, network, tracing, video and session commands. Every action prints the Playwright code it ran. `playwright-cli --help <command>` shows the installed version's options: check it when a command doesn't behave as written.
