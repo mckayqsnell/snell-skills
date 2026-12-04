@@ -44,22 +44,57 @@ export function planChunks(duration, { len = 600, overlap = 5, quiet } = {}) {
 }
 // The pieces still to transcribe: not marked done in the manifest, or marked done but their words file is gone.
 export const pending = (plan, done = {}, exists = () => true) => plan.filter((c) => !(done[c.k] && exists(c.k)));
-// Chunks' words (times from the chunk's start) into one list for the file. A word belongs to the chunk whose own range
-// holds its middle; the same word heard by both chunks at a boundary is kept once.
-export function mergeChunks(chunks) {
+// Chunks' words (times from the chunk's start) into one list for the file. A word belongs to the chunk whose own
+// range holds its middle, give or take SLACK s, so a word the two chunks time a little differently at a seam is kept by
+// at least one. A word from a later chunk that is mostly covered by words an earlier chunk kept (or overlaps the same
+// word there) was heard twice, and is kept once. fit (optional) adjusts each chunk's words, at file times, before any
+// of that: fitToSound, so a word an engine stretched back to the chunk's start is placed where it is said.
+const SLACK = 1;
+export function mergeChunks(chunks, { fit = (ws) => ws } = {}) {
   const out = [];
   const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+  const heardBefore = (upto, w) => {
+    let covered = 0;
+    for (let k = upto - 1; k >= 0 && out[k].end > w.start - 2; k--) {
+      const p = out[k]; const ov = Math.min(w.end, p.end) - Math.max(w.start, p.start);
+      if (norm(p.text) === norm(w.text) && ov > -0.3) return true;
+      covered += Math.max(0, ov);
+    }
+    return covered > 0.5 * (w.end - w.start);
+  };
   chunks.forEach((c, i) => {
-    const lo = i === 0 ? -Infinity : c.own.from; const hi = i === chunks.length - 1 ? Infinity : c.own.to;
-    for (const w of c.words || []) {
-      const start = +(w.start + c.from).toFixed(3); const end = +(w.end + c.from).toFixed(3); const mid = (start + end) / 2;
+    const lo = i === 0 ? -Infinity : c.own.from - SLACK; const hi = i === chunks.length - 1 ? Infinity : c.own.to + SLACK;
+    const before = out.length;
+    for (const word of fit((c.words || []).map((w) => ({ text: w.text, start: +(w.start + c.from).toFixed(3), end: +(w.end + c.from).toFixed(3) })))) {
+      const mid = (word.start + word.end) / 2;
       if (mid < lo || mid >= hi) continue;
-      // heard by both pieces at the seam: the same word among the last few kept, overlapping in time
-      if (i > 0 && start < c.own.from + 10 && out.slice(-6).some((p) => norm(p.text) === norm(w.text) && start < p.end + 0.3)) continue;
-      out.push({ text: w.text, start, end });
+      if (before && word.start < c.own.from + SLACK + 10 && heardBefore(before, word)) continue;
+      out.push(word);
     }
   });
   return out.sort((a, b) => a.start - b.start);
+}
+
+// Engines stretch a word across the pause before it (whisper often by seconds), so subtitles and edges would show a
+// word over silence. fitToSound trims each word to the sound inside it, given the file's silent stretches
+// [[from, to], ...] in order. A word placed wholly in silence moves to where the sound starts again (the engine heard
+// it, it only timed it early), with no length.
+export function fitToSound(words, silences) {
+  const out = []; let k = 0;
+  for (const w of words) {
+    while (k < silences.length && silences[k][1] <= w.start) k++;
+    let { start, end } = w;
+    const whole = k < silences.length && silences[k][0] <= start && silences[k][1] >= end ? silences[k] : null;
+    if (whole) { start = whole[1]; end = whole[1]; } else {
+      for (let j = k; j < silences.length && silences[j][0] < end; j++) {
+        const [a, b] = silences[j];
+        if (a <= start && b > start) start = b;
+        if (a < end && b >= end) end = a;
+      }
+    }
+    out.push({ ...w, start: +start.toFixed(3), end: +Math.max(start, end).toFixed(3) });
+  }
+  return out;
 }
 
 // --- The cut ---
@@ -166,15 +201,13 @@ export function pieceList(v, count) {
   }
   return [...out].sort((a, b) => a - b);
 }
-// The separate clips: "chapters" (one per chapter), or [{ title, pieces }].
+// The separate clips: "chapters" (one per chapter, as the video's chapters run: the first from piece 1), or
+// [{ title, pieces }].
 export function clipsFrom(spec, segments) {
   if (!spec || spec === 'none') return [];
   if (spec === 'chapters') {
-    const starts = segments.map((s, i) => (s.chapter || i === 0 ? i : -1)).filter((i) => i >= 0);
-    return starts.filter((i) => segments[i].chapter).map((i, k, arr) => {
-      const stop = arr[k + 1] ?? segments.length;
-      return { title: String(segments[i].chapter), pieces: segments.slice(i, stop).map((s) => s.n) };
-    });
+    const starts = segments.map((s, i) => (s.chapter ? i : -1)).filter((i) => i >= 0);
+    return starts.map((i, k) => ({ title: String(segments[i].chapter), pieces: segments.slice(k ? i : 0, starts[k + 1] ?? segments.length).map((s) => s.n) }));
   }
   if (!Array.isArray(spec)) throw new Error('"clips" is "none", "chapters" or a list of { "title", "pieces" }');
   return spec.map((c) => ({ title: c.title || 'Clip', pieces: pieceList(c.pieces, segments.length) }));

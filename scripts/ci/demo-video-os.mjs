@@ -64,11 +64,19 @@ const { extraDirs, withExtraDirs, registryPath } = await import(pathToFileURL(pa
   const none = winNpxCli(() => false, () => { throw new Error('not found'); });
   if (got !== path.join(volta, rel) || none !== null) { bad++; console.error(`❌ winNpxCli: ${got} / ${none}`); } else console.log('✅ winNpxCli finds npx-cli.js beside npx.cmd, and gives up without a shell');
 }
-// --no-browser (and demo-video's --recorded) drives no app: the check must never ask for Playwright or a browser.
+// --no-browser (and demo-video's --recorded) drives no app: the check must never ask for Playwright or a browser,
+// only ffmpeg and the transcriber.
+const footageChecks = ['ffmpeg', 'node', 'hyperframes', 'speech model'];
 for (const opts of [{ noBrowser: true }, { recorded: true }]) {
   const rec = await checkSetup(opts);
-  const extra = rec.checks.map((c) => c.name).filter((n) => n !== 'ffmpeg');
+  const extra = rec.checks.map((c) => c.name).filter((n) => !footageChecks.includes(n));
   const flag = Object.keys(opts)[0];
-  if (rec.path !== 'no-browser' || extra.length) { bad++; console.error(`❌ ${flag} checks ${extra.join(', ') || rec.path}, want ffmpeg only`); } else console.log(`✅ ${flag} checks ffmpeg only`);
+  if (rec.path !== 'no-browser' || extra.length) { bad++; console.error(`❌ ${flag} checks ${extra.join(', ') || rec.path}, want ffmpeg and the transcriber only`); } else console.log(`✅ ${flag} checks ffmpeg and the transcriber only`);
+}
+// a skill with no find-playwright.mjs (edit-video) gets the footage check even with no flag
+const ev = path.resolve(skill, '../edit-video/scripts/check-setup.mjs');
+if (fs.existsSync(ev)) {
+  const r = await (await import(pathToFileURL(ev).href)).checkSetup();
+  if (r.path !== 'no-browser') { bad++; console.error(`❌ edit-video's check-setup.mjs checks ${r.path}, want no-browser`); } else console.log('✅ edit-video\'s check-setup.mjs never looks for a browser');
 }
 if (bad) process.exit(1);

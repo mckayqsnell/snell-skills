@@ -27,10 +27,10 @@ SKILL.md step 6 sends you here. The edit list names the pieces to keep, in the o
 - **`chapter`** starts a chapter at that piece. The first chapter always starts at 0:00 in the video.
 - **`cuts`** (optional): reasons for what is left out. Every stretch no piece keeps is listed as cut anyway; a reason here makes the list readable.
 - **`subtitles`**: `"none"`, `"srt"` (a `.srt` file beside the video) or `"burn"` (drawn into the picture, plus the `.srt`).
-- **`clips`**: `"none"`, `"chapters"` (one clip per chapter) or a list: `[{ "title": "Resetting a password", "pieces": "7-9" }]` (piece numbers as `plan.md` shows them).
+- **`clips`**: `"none"`, `"chapters"` (one clip per chapter; the first also takes any pieces before it, as its chapter does in the video) or a list: `[{ "title": "Resetting a password", "pieces": "7-9" }]` (piece numbers as `plan.md` shows them).
 - **`cards`** (optional): `title` and `subtitle` open the video, `end` (and `endSubtitle`) close it; `seconds` each (default 4). Made with ffmpeg's text; a picture or video file instead: `"titleFile": "cards/title.mp4"`, `"endFile"` ([`render.md`](render.md) "Cards").
 - **`output`** (optional): `name` for the files; `height` (default the footage's, at most 1080) and `fps` (default the footage's, at most 30). Leave them out unless she asks.
-- A piece can say **`"exact": true`**: its edges stay as written (after you checked the sound there by hand).
+- **Edges:** an edge within 0.5 s of speech moves to a quiet spot at the edge of that word, so no word is cut. An edge farther from speech (a silent screen demo, a pause she wants kept) stays where you wrote it, moved at most 0.25 s to the quietest spot. A piece can say **`"exact": true`**: its edges stay exactly as written (after you checked the sound there by hand).
 
 ## What to keep and what to cut
 

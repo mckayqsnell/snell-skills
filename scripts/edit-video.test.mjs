@@ -2,17 +2,21 @@
 // The ffmpeg parts run end to end in scripts/ci/edit-video-run.mjs (check.sh step edit-video).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
-  parseTime, clock, srtTime, planChunks, pending, mergeChunks, layout, cutWords, cues, wrap, shiftCues, toSrt,
+  parseTime, clock, srtTime, planChunks, pending, mergeChunks, fitToSound, layout, cutWords, cues, wrap, shiftCues, toSrt,
   chapters, youtubeChapters, ffmetadata, pieceList, clipsFrom, gaps, slug,
 } from '../skills/media/edit-video/scripts/timeline.mjs';
 import { snap } from '../skills/media/edit-video/scripts/snap.mjs';
-import { aim } from '../skills/media/edit-video/scripts/plan.mjs';
-import { wordsFromSilence } from '../skills/media/edit-video/scripts/words.mjs';
-import { cloudFolder, encoderCandidates, encoderArgs } from '../skills/media/edit-video/scripts/media.mjs';
-import { spaceNeeded } from '../skills/media/edit-video/scripts/preflight.mjs';
-import { transcriptMd } from '../skills/media/edit-video/scripts/transcript.mjs';
+import { aim, placeEdges } from '../skills/media/edit-video/scripts/plan.mjs';
+import { wordsFromSilence } from './ci/fake-transcribe.mjs';
+import { encoderCandidates, encoderArgs, loadManifest, workPath } from '../skills/media/edit-video/scripts/media.mjs';
+import { cloudFolder } from '../skills/media/edit-video/scripts/cloud.mjs';
+import { spaceNeeded, checkWorkFolder, sameCopy } from '../skills/media/edit-video/scripts/preflight.mjs';
+import { transcriptParts } from '../skills/media/edit-video/scripts/transcript.mjs';
+import { transcriberChecks } from '../skills/media/edit-video/scripts/check-setup.mjs';
 
 test('parseTime and clock: the times she reads are the times the plan takes', () => {
   assert.equal(parseTime('1:02:03.5'), 3723.5);
@@ -64,6 +68,50 @@ test('mergeChunks: words heard by two overlapping pieces are kept once, at file 
   // the same word said again later is kept
   const e = { ...plan[1], words: [{ text: 'water.', start: 12, end: 12.5 }] };
   assert.equal(mergeChunks([c, e]).length, 2);
+  // timed on opposite sides of the seam by the two pieces: still kept, once
+  const f = { ...plan[0], words: [{ text: 'boundary', start: 599.7, end: 600.5 }] };
+  const g = { ...plan[1], words: [{ text: 'boundary', start: 4.2, end: 4.9 }] };
+  assert.deepEqual(mergeChunks([f, g]).map((w) => w.text), ['boundary']);
+  // heard differently by the two pieces, at the same time: one word
+  const h = { ...plan[0], words: [{ text: 'their', start: 599.7, end: 600.0 }] };
+  const i = { ...plan[1], words: [{ text: 'there', start: 4.72, end: 5.02 }, { text: 'next', start: 5.2, end: 5.4 }] };
+  assert.deepEqual(mergeChunks([h, i]).map((w) => w.text), ['their', 'next']);
+});
+
+test('fitToSound: a word stretched over a pause moves to its sound; a stretched seam word is not lost', () => {
+  // whisper put "Now" 16 s early, in silence; the sound comes back at 38.49
+  const words = [{ text: 'account.', start: 13, end: 13.64 }, { text: 'Now', start: 30.02, end: 31.03 }, { text: 'form.', start: 37.9, end: 40.27 }];
+  assert.deepEqual(fitToSound(words, [[13.5, 38.49]]).map((w) => [w.text, w.start, w.end]), [['account.', 13, 13.5], ['Now', 38.49, 38.49], ['form.', 38.49, 40.27]]);
+  // a chunk that starts in the silence stretches its first word back to its start: fitted first, it lands in the
+  // chunk that owns 38.49, and is kept
+  const plan = planChunks(54, { len: 20, overlap: 3 });
+  const chunks = plan.map((c) => ({ ...c, words: c.k === 1 ? [{ text: 'Now', start: 0.1, end: 1.2 }, { text: 'watch', start: 21.6, end: 22 }] : [] }));
+  assert.deepEqual(mergeChunks(chunks).map((w) => w.text), ['watch'], 'without fitting, the stretched word is dropped');
+  assert.deepEqual(mergeChunks(chunks, { fit: (ws) => fitToSound(ws, [[13.5, 38.49]]) }).map((w) => w.text), ['Now', 'watch']);
+});
+
+test('placeEdges: an edge near speech snaps to the word; a silent stretch she kept stays', () => {
+  const words = [{ text: 'so.', start: 94.6, end: 95.0 }, { text: 'Now', start: 140.0, end: 140.4 }, { text: 'this.', start: 140.5, end: 141 }];
+  // quiet everywhere except inside a word; the quietest spot is the first quiet 10 ms in the stretch
+  const loud = (t) => words.some((w) => w.start < t + 0.01 && w.end > t);
+  const quiet = (lo, hi) => { let t = lo; while (t < hi && loud(t)) t += 0.01; let b = t; while (b < hi && !loud(b)) b += 0.01; return { t: +(t + 0.005).toFixed(3), db: loud(t) ? -10 : -60, quiet: !loud(t), run: b - t, a: t, b }; };
+  // a silent screen demo, no words in it: both edges stay (within the 0.25 s nudge)
+  const demo = placeEdges({ src: 's1', from: 100, to: 130 }, words, quiet);
+  assert.ok(Math.abs(demo.from - 100) <= 0.25 && Math.abs(demo.to - 130) <= 0.25, `${demo.from}-${demo.to}`);
+  assert.deepEqual(demo.notes, []);
+  // 40 s of demo, then she speaks: the start stays, the end snaps after "this."
+  const lead = placeEdges({ src: 's1', from: 100, to: 141.2 }, words, quiet);
+  assert.ok(Math.abs(lead.from - 100) <= 0.25, `start ${lead.from}`);
+  assert.ok(lead.to > 141 && lead.to < 141.3, `end ${lead.to}`);
+  // an edge 0.2 s before a word snaps to it, as before
+  const near = placeEdges({ src: 's1', from: 139.8, to: 141.1 }, words, quiet);
+  assert.ok(near.from > 139.85 && near.from < 140, `start ${near.from}`);
+  // an engine stretched "Now" back over the silence the edge is in: the sound says silence, so the edge stays
+  const stretched = [{ text: 'Now', start: 30, end: 38.9 }];
+  const sound = (lo, hi) => { const loudAt = (t) => t >= 38.5 && t < 38.9; let t = lo; while (t < hi && loudAt(t)) t += 0.01; let b = t; while (b < hi && !loudAt(b)) b += 0.01; return { t, db: -60, quiet: true, run: b - t, a: t, b }; };
+  assert.equal(placeEdges({ src: 's1', from: 16, to: 34 }, stretched, sound).to, 34);
+  // no words at all: only nudged
+  assert.equal(placeEdges({ src: 's1', from: 5, to: 9 }, [], null).from, 5);
 });
 
 test('edit list to cut times: edges snap to the quiet, pieces sit on whole frames, a title card shifts them', () => {
@@ -133,7 +181,8 @@ test('chapters: the first starts at 0:00, each runs to the next, and the outputs
 
 test('clips: one per chapter, or the pieces she names', () => {
   const { segments } = layout([{ src: 's1', from: 0, to: 5 }, { src: 's1', from: 5, to: 9, chapter: 'A' }, { src: 's1', from: 9, to: 12 }, { src: 's1', from: 20, to: 25, chapter: 'B' }], 30);
-  assert.deepEqual(clipsFrom('chapters', segments), [{ title: 'A', pieces: [2, 3] }, { title: 'B', pieces: [4] }]);
+  // the first clip starts at piece 1, as the video's first chapter starts at 0:00
+  assert.deepEqual(clipsFrom('chapters', segments), [{ title: 'A', pieces: [1, 2, 3] }, { title: 'B', pieces: [4] }]);
   assert.deepEqual(clipsFrom([{ title: 'Mine', pieces: '1,3-4' }], segments), [{ title: 'Mine', pieces: [1, 3, 4] }]);
   assert.deepEqual(clipsFrom('none', segments), []);
   assert.throws(() => pieceList('9', 4), /no piece 9/);
@@ -153,10 +202,16 @@ test('wordsFromSilence: stand-in words fill each stretch of sound', () => {
   assert.ok(w.find((x) => x.end === 2.2).text.endsWith('.'));
 });
 
-test('transcriptMd: timed lines, 5-minute headings and long pauses', () => {
-  const md = transcriptMd({ id: 's1', name: 'a.mp4', duration: 400 }, [{ text: 'Hi.', start: 1, end: 1.3 }, { text: 'Um', start: 310, end: 310.3 }, { text: 'so.', start: 310.4, end: 310.8 }]);
-  assert.match(md, /## 0:00\n\n- `\[s1 0:01.0-0:01.3\]` Hi\./);
-  assert.match(md, /## 5:00\n\n> pause 308.7 s\n- `\[s1 5:10.0-5:10.8\]` Um so\. {2}\*\*\(1 filler\)\*\*/);
+test('transcriptParts: timed lines, 5-minute headings, long pauses, and 30-minute parts for long files', () => {
+  const [one, ...more] = transcriptParts({ id: 's1', name: 'a.mp4', duration: 400 }, [{ text: 'Hi.', start: 1, end: 1.3 }, { text: 'Um', start: 310, end: 310.3 }, { text: 'so.', start: 310.4, end: 310.8 }]);
+  assert.equal(more.length, 0); assert.equal(one.name, 's1.md');
+  assert.match(one.md, /## 0:00\n\n- `\[s1 0:01.0-0:01.3\]` Hi\./);
+  assert.match(one.md, /## 5:00\n\n> pause 308.7 s\n- `\[s1 5:10.0-5:10.8\]` Um so\. {2}\*\*\(1 filler\)\*\*/);
+  const words = Array.from({ length: 4 * 360 }, (_, k) => ({ text: k % 9 === 8 ? 'end.' : 'word', start: k * 10, end: k * 10 + 0.4 }));
+  const parts = transcriptParts({ id: 's2', name: 'b.mp4', duration: 4 * 3600 }, words);
+  assert.deepEqual(parts.map((p) => p.name), ['s2-1.md', 's2-2.md', 's2-3.md', 's2-4.md', 's2-5.md', 's2-6.md', 's2-7.md', 's2-8.md']);
+  assert.match(parts[1].md, /^# s2 · b\.mp4, part 2 of 8 \(30:00 to 1:00:00\)/);
+  assert.equal(parts.reduce((a, p) => a + (p.md.match(/^- `/gm) || []).length, 0), words.length, 'every phrase is in exactly one part');
 });
 
 test('cloudFolder: OneDrive, iCloud and the rest are spotted; a work folder is not', () => {
@@ -166,6 +221,33 @@ test('cloudFolder: OneDrive, iCloud and the rest are spotted; a work folder is n
   assert.equal(cloudFolder(path.join(home, 'Library', 'Mobile Documents', 'x', 'a.mp4'), {}), 'iCloud');
   assert.equal(cloudFolder(path.join(home, 'Dropbox', 'a.mp4'), {}), 'Dropbox');
   assert.equal(cloudFolder(path.join(home, 'VideoWork', 'a.mp4'), {}), null);
+});
+
+test('work folder: a new, empty or earlier work folder is used; anyone else\'s folder is refused; writes stay inside', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-test-'));
+  try {
+    assert.doesNotThrow(() => checkWorkFolder(path.join(tmp, 'new'), true));
+    fs.mkdirSync(path.join(tmp, 'empty'));
+    assert.doesNotThrow(() => checkWorkFolder(path.join(tmp, 'empty'), true));
+    fs.mkdirSync(path.join(tmp, 'docs')); fs.writeFileSync(path.join(tmp, 'docs', 'taxes.pdf'), 'x');
+    assert.throws(() => checkWorkFolder(path.join(tmp, 'docs'), true), /not a work folder/);
+    fs.writeFileSync(path.join(tmp, 'docs', 'manifest.json'), JSON.stringify({ sources: [{ id: '../../x' }] }));
+    assert.doesNotThrow(() => checkWorkFolder(path.join(tmp, 'docs'), true));
+    assert.throws(() => loadManifest(path.join(tmp, 'docs')), /source ids/);
+    assert.equal(workPath(tmp, 'audio', 's1.wav'), path.join(tmp, 'audio', 's1.wav'));
+    assert.throws(() => workPath(tmp, 'audio', '../../x.wav'), /outside the work folder/);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  assert.ok(sameCopy({ size: 5, mtimeMs: 1000 }, { size: 5, mtimeMs: 2500 }));
+  assert.ok(!sameCopy({ size: 5, mtimeMs: 1000 }, { size: 5, mtimeMs: 9000 }));
+});
+
+test('transcriber check: Node, the HyperFrames CLI, and Parakeet on Windows; nothing downloaded', () => {
+  const names = (c) => c.filter((x) => !x.ok).map((x) => x.name);
+  assert.deepEqual(names(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')), ['hyperframes']);
+  assert.match(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')[1].fix, /ask the user first/);
+  assert.deepEqual(names(transcriberChecks({ os: 'windows' }, { cli: '0.10.11', parakeet: false }, '24.1.0')), ['speech model']);
+  assert.deepEqual(names(transcriberChecks({ os: 'macos' }, { cli: '0.10.11', parakeet: false, whisper: true }, '24.1.0')), []);
+  assert.deepEqual(names(transcriberChecks({ os: 'linux' }, { cli: '0.10.11', parakeet: true }, '20.11.0')), ['node']);
 });
 
 test('encoders and space: hardware first on each OS, libx264 last; space grows with the footage', () => {

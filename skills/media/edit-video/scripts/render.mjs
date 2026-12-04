@@ -1,5 +1,6 @@
 // Step 7: render what she approved.
 //   node <skill>/scripts/render.mjs [edit/edl.json] [--work <folder>] [--encoder libx264] [--no-clips] [--clean]
+// It renders only the list she approved: edit/plan.md must come from this exact edl.json (editlist.mjs list).
 // 1. Picks the encoder: a hardware one when a 1 s test encode works (Windows NVENC, Quick Sync, AMF; macOS
 //    VideoToolbox), else libx264.
 // 2. Encodes each piece once, straight from the original at its exact times, fitted to one size and frame rate, with a
@@ -9,13 +10,15 @@
 // 3. Joins the pieces without encoding again (stream copy), sets the loudness for a voice (-16 LUFS, two passes), and
 //    writes out/<name>.mp4 with chapter markers, out/<name>.srt, out/<name>-chapters.txt (YouTube) and
 //    out/clips/<nn>-<title>.mp4 (with their own .srt) when the plan asks for clips.
-// --clean deletes tmp/render/ at the end; keep it while she may still ask for changes.
+// A hardware encoder that fails half way stops the render: run it again with --encoder libx264 (the pieces it already
+// made are kept, but a different encoder encodes them all again). --clean deletes tmp/render/ at the end; keep it while
+// she may still ask for changes.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { args, workDir, source, ffmpeg, progress, pickEncoder, hasFilter, fontFile, probe, writeAtomic } from './media.mjs';
+import { args, workDir, workPath, samePath, source, ffmpeg, progress, pickEncoder, hasFilter, fontFile, probe, writeAtomic, renameRetry } from './media.mjs';
 import { clock, cutWords, cues, shiftCues, toSrt, chapters, youtubeChapters, ffmetadata, clipsFrom, slug } from './timeline.mjs';
 import { resolvePlan } from './plan.mjs';
 
@@ -33,7 +36,7 @@ async function encodePiece({ dir, shape, enc, inputs, vgraph, agraph, frames, le
   await ffmpeg([...inputs, '-filter_complex', graph,
     '-map', '[v]', '-frames:v', String(frames), ...enc.args, '-an', '-f', 'mp4', `${v}.part`,
     '-map', '[a]', '-c:a', 'pcm_s16le', '-f', 'wav', `${a}.part`], { cwd: dir, total: len, onProgress });
-  fs.renameSync(`${v}.part`, v); fs.renameSync(`${a}.part`, a);
+  renameRetry(`${v}.part`, v); renameRetry(`${a}.part`, a);
   if (srt) fs.rmSync(path.join(dir, `p-${key}.srt`), { force: true });
   return { v, a, cached: false };
 }
@@ -63,8 +66,9 @@ function cardJob(r, which, mode, dir) {
   fs.writeFileSync(path.join(dir, `card-${which}.txt`), String(main));
   if (sub) fs.writeFileSync(path.join(dir, `card-${which}-sub.txt`), String(sub));
   const big = Math.round(H / 13); const small = Math.round(H / 26);
-  const text = `drawtext=fontfile=card-font${ext}:textfile=card-${which}.txt:fontcolor=white:fontsize=${big}:line_spacing=${Math.round(big / 4)}:x=(w-text_w)/2:y=(h-text_h)/2${sub ? `-${Math.round(H / 16)}` : ''}`
-    + (sub ? `,drawtext=fontfile=card-font${ext}:textfile=card-${which}-sub.txt:fontcolor=0xC8CCD4:fontsize=${small}:x=(w-text_w)/2:y=h/2+${Math.round(H / 20)}` : '');
+  // expansion=none: a % or a backslash in her text is drawn as typed
+  const text = `drawtext=fontfile=card-font${ext}:textfile=card-${which}.txt:expansion=none:fontcolor=white:fontsize=${big}:line_spacing=${Math.round(big / 4)}:x=(w-text_w)/2:y=(h-text_h)/2${sub ? `-${Math.round(H / 16)}` : ''}`
+    + (sub ? `,drawtext=fontfile=card-font${ext}:textfile=card-${which}-sub.txt:expansion=none:fontcolor=0xC8CCD4:fontsize=${small}:x=(w-text_w)/2:y=h/2+${Math.round(H / 20)}` : '');
   return { dir, shape: r.shape, enc: r.enc, frames, len, key: hash({ which, main, sub, len, shape: r.shape, enc: r.enc, font }),
     inputs: ['-f', 'lavfi', '-i', `color=c=0x15171c:s=${W}x${H}:r=${fps}:d=${len.toFixed(4)}`, ...silence], vgraph: `[0:v]${text},${fade},setsar=1`, agraph: `[1:a]${AF(len)}` };
 }
@@ -91,7 +95,7 @@ async function join(dir, parts, out, { meta, title, total, label }) {
   await ffmpeg(['-f', 'concat', '-safe', '0', '-i', vlist, '-f', 'concat', '-safe', '0', '-i', alist, ...metaIn,
     '-map', '0:v', '-map', '1:a', ...(meta ? ['-map_metadata', '2', '-map_chapters', '2'] : []), '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '160k',
     ...(title ? ['-metadata', `title=${title}`] : []), '-movflags', '+faststart', '-f', 'mp4', `${out}.part`], { cwd: dir, total, onProgress: progress(`joining ${path.basename(out)}`) });
-  fs.renameSync(`${out}.part`, out);
+  renameRetry(`${out}.part`, out);
 }
 
 async function main() {
@@ -99,7 +103,12 @@ async function main() {
   const work = workDir(flags);
   const t0 = Date.now();
   const r = resolvePlan(work, rest[0] || 'edit/edl.json');
-  const dir = path.join(work, 'tmp', 'render');
+  const approved = fs.existsSync(path.join(work, 'edit', 'plan.md')) && fs.readFileSync(path.join(work, 'edit', 'plan.md'), 'utf8').includes(`edl.json ${r.edlHash}`);
+  if (!approved) throw new Error('edit/plan.md is not from this edl.json: run editlist.mjs list, show her what changed, and render once she says it looks good');
+  // never write over footage: an output that is a source file (or its copy) is refused
+  const sources = r.manifest.sources.flatMap((s) => [s.original, s.path]).filter(Boolean);
+  const guard = (file) => { if (sources.some((f) => samePath(f, file))) throw new Error(`refusing to write ${file}: it is one of the source files`); return file; };
+  const dir = workPath(work, 'tmp', 'render');
   fs.mkdirSync(dir, { recursive: true });
   const enc = pickEncoder({ height: r.shape.height, fps: r.shape.fps, want: flags.encoder || process.env.EDIT_VIDEO_ENCODER });
   r.enc = { name: enc.name, args: enc.args };
@@ -133,17 +142,18 @@ async function main() {
   const tEncode = (Date.now() - t0) / 1000;
 
   // 2. the full video, with its chapters
-  const out = path.join(work, 'out'); fs.mkdirSync(out, { recursive: true });
+  const out = workPath(work, 'out'); fs.mkdirSync(out, { recursive: true });
   const chs = chapters(r.segments, r.total);
-  const main = path.join(out, `${r.name}.mp4`);
+  const main = guard(workPath(out, `${r.name}.mp4`));
   await join(dir, [title, ...parts, end].filter(Boolean), main, { meta: chs.length ? ffmetadata(chs, r.plan.title) : null, title: r.plan.title, total: r.total, label: 'main' });
   const written = [main];
   if (chs.length) {
     const yt = youtubeChapters(chs);
-    writeAtomic(path.join(out, `${r.name}-chapters.txt`), yt.text); written.push(path.join(out, `${r.name}-chapters.txt`));
+    const file = guard(workPath(out, `${r.name}-chapters.txt`));
+    writeAtomic(file, yt.text); written.push(file);
     notes.push(...yt.warnings);
   }
-  if (subMode !== 'none' && allCues.length) { writeAtomic(path.join(out, `${r.name}.srt`), toSrt(allCues)); written.push(path.join(out, `${r.name}.srt`)); }
+  if (subMode !== 'none' && allCues.length) { const file = guard(workPath(out, `${r.name}.srt`)); writeAtomic(file, toSrt(allCues)); written.push(file); }
 
   // 3. the clips: the same encoded pieces, joined again
   const clips = flags['no-clips'] ? [] : clipsFrom(r.plan.clips, r.segments);
@@ -151,11 +161,11 @@ async function main() {
   for (const [i, c] of clips.entries()) {
     const segs = c.pieces.map((n) => r.segments[n - 1]);
     const len = segs.reduce((a, s) => a + s.len, 0);
-    const file = path.join(out, 'clips', `${String(i + 1).padStart(2, '0')}-${slug(c.title)}.mp4`);
+    const file = guard(workPath(out, 'clips', `${String(i + 1).padStart(2, '0')}-${slug(c.title)}.mp4`));
     await join(dir, c.pieces.map((n) => parts[n - 1]), file, { title: c.title, total: len, label: `clip${i + 1}` });
     let at = 0; const cs = [];
     for (const s of segs) { cs.push(...shiftCues(pieceCues(s), at)); at += s.len; }
-    if (subMode !== 'none' && cs.length) writeAtomic(file.replace(/\.mp4$/, '.srt'), toSrt(cs));
+    if (subMode !== 'none' && cs.length) writeAtomic(guard(file.replace(/\.mp4$/, '.srt')), toSrt(cs));
     clipOut.push({ file, title: c.title, length: clock(len, 0) });
   }
 

@@ -6,7 +6,7 @@ Turns HTML compositions (scenes, captions, cards, audio, GSAP timelines) into a 
 ## Install
 
 - **The plugin:** check that the `hyperframes:hyperframes` skill is listed. If not, suggest `claude plugin marketplace add heygen-com/hyperframes`, then `claude plugin install hyperframes@hyperframes` (ask first: `install.md`).
-- **The CLI** runs through `npx` and downloads on first use: tell the user. It needs Node 22.19 or newer.
+- **The CLI** runs through `npx` and downloads the latest version on first use (about 30 MB): ask first. It needs Node 22.19 or newer.
 - New features land often: skim the skill's docs and the release notes before a project (`install.md`).
 
 ## How to run it

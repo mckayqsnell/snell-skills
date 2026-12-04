@@ -6,14 +6,14 @@ Makes, cuts and measures video and audio files. `ffprobe` comes with it. Install
 ## What the scripts need
 
 - **The `libx264` encoder.** The scripts encode H.264 with it. Some builds leave it out (Fedora's `ffmpeg-free`); `check-setup.mjs` checks.
-- **No `drawtext` needed.** Homebrew's ffmpeg has none, so text goes on as a picture instead (below).
+- **`drawtext` and libass are optional.** Homebrew's ffmpeg has neither. A script that wants one checks first and says what it did instead (text as a picture, a HyperFrames card, or a `.srt` beside the video).
 - On Windows the scripts find a fresh install with no restart (`tool-path.mjs` reads the PATH Windows has now and winget's folders).
 
 ## Video
 
 - **Delivery MP4:** `-c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -movflags +faststart`. Scale with `scale=1920:-2:flags=lanczos`.
-- **Variable frame rate** (common from phones and QuickTime): if `ffprobe`'s `avg_frame_rate` differs from `r_frame_rate`, make it constant before you cut: `ffmpeg -i <in> -r 60 -c:v libx264 -crf 16 -c:a aac <out>.mp4`.
-- **One frame:** `ffmpeg -ss <t> -i <video> -frames:v 1 <out>.png`. For an exact frame number, `-vf "select=eq(n\,N)" -frames:v 1` (`-ss` can land a frame late).
+- **Variable frame rate** (common from phones and QuickTime): if `ffprobe`'s `avg_frame_rate` differs from `r_frame_rate`, a script that cuts by frame needs it constant first: `ffmpeg -i <in> -r 60 -c:v libx264 -crf 16 -c:a aac <out>.mp4`. A script that encodes every piece itself (edit-video's `render.mjs`) makes it constant as it goes: nothing to do.
+- **One frame:** `ffmpeg -ss <t> -i <video> -frames:v 1 -update 1 <out>.png` (`-update 1`: a `%` in the name is not read as a frame number). For an exact frame number, `-vf "select=eq(n\,N)" -frames:v 1` (`-ss` can land a frame late).
 - **A strip of frames to look at:** `ffmpeg -y -ss <from> -t <len> -i <video> -vf "fps=<n>,scale=320:-2,tile=6x<rows>" -frames:v 1 <out>.png`. Tile i (from 0, left to right, top to bottom) is at `<from> + i/<n>` s.
 
 ## Text, cards and subtitles

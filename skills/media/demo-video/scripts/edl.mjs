@@ -22,12 +22,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { snap, audioQuiet } from './snap.mjs';
 
-export { snap, safeJoin, sentenceEnd, quietest, audioQuiet } from './snap.mjs';
-
 const ROOT = process.cwd();
 const FADE = 0.03;
 
-// Snapping to word edges and quiet spots lives in snap.mjs (shared with edit-video); re-exported for the tests.
 // Lay the pieces end to end: each one's start in the cut, and the cut length.
 export function layout(pieces) {
   let at = 0;

@@ -11,15 +11,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { snap, layout, takeFile, audioQuiet } from './edl.mjs';
-import { phrases, LONG } from './phrases.mjs';
+import { layout, takeFile } from './edl.mjs';
+import { snap, audioQuiet } from './snap.mjs';
+import { phrases, coarseTimes, LONG } from './phrases.mjs';
 import { esc } from './voice.mjs';
 import { transcribe } from './transcribe.mjs';
 
-export { phrases };
-
 const ROOT = process.cwd();
-// Phrases, fillers and redos: phrases.mjs (shared with edit-video).
 
 export function takes(root = ROOT) {
   const dir = path.join(root, 'raw');
@@ -35,10 +33,9 @@ function transcribeTakes(list, force) {
     const t0 = Date.now();
     const words = transcribe(src);
     fs.writeFileSync(out, JSON.stringify(words) + '\n');
-    // coarse word times (most words touching the next) make snapping lean on the sound alone: say so
-    const touching = words.filter((w, k) => k && w.start - words[k - 1].end < 0.01).length;
+    const { touching, coarse } = coarseTimes(words);
     const row = { take: t, words: words.length, ...transcribe.last, took_s: Math.round((Date.now() - t0) / 1000) };
-    if (words.length > 20 && touching > words.length / 2) row.warn = `${touching} of ${words.length} words have no gap before them: these word times are coarse. A better engine: hyperframes models install parakeet (ask the user first), then transcribe --force`;
+    if (coarse) row.warn = `${touching} of ${words.length} words have no gap before them: these word times are coarse. A better engine: hyperframes models install parakeet (ask the user first), then transcribe --force`;
     console.log(JSON.stringify(row));
   }
 }

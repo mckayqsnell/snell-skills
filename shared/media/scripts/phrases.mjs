@@ -2,6 +2,7 @@
 // Word times into readable phrases, with fillers and "cut that" redos marked: the transcript an editor cuts from.
 //   import { phrases } from './phrases.mjs';
 //   phrases(words) -> [{ start, end, gapBefore, text, fillers, redo }]
+//   coarseTimes(words) -> how many words touch the one before; coarse: true when that is most of them
 // A new phrase starts after every sentence end and every pause of PHRASE s or more. Used by demo-video's cutplan.mjs
 // and edit-video's transcript.mjs.
 import { sentenceEnd, PHRASE } from './snap.mjs';
@@ -25,4 +26,10 @@ export function phrases(words) {
     return { start: +p.start.toFixed(2), end: +p.end.toFixed(2), gapBefore: p.gapBefore, text,
       fillers: p.words.filter((w) => FILLERS.has(clean(w.text))).length, redo: REDO.test(text) };
   });
+}
+
+// Coarse word times (most words touching the next, as whisper often gives) make snapping lean on the sound alone.
+export function coarseTimes(words) {
+  const touching = words.filter((w, k) => k && w.start - words[k - 1].end < 0.01).length;
+  return { touching, coarse: words.length > 20 && touching > words.length / 2 };
 }

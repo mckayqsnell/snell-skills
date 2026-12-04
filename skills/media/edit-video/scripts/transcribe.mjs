@@ -3,7 +3,7 @@
 //   import { transcribe } from './transcribe.mjs';
 //   transcribe('raw/t1.mov')  ->  [{ text, start, end }, ...] in seconds; transcribe.last = { engine, model }
 //   transcribe(file, { tmpDir })  scratch files go in tmpDir (a work folder) instead of the OS temp folder
-// Also exports hf(args), which runs any HyperFrames CLI command.
+// Also exports hf(args), which runs any HyperFrames CLI command, and hyperframesStatus(), which checks without downloading.
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,15 +13,17 @@ import { execFileSync } from 'node:child_process';
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26, ...o });
 
 // HyperFrames CLI: HYPERFRAMES_CLI is the plugin's scripts/plugin-cli.mjs (what the hyperframes skill runs), else npx.
-export function hf(args, o) {
+// download: false never fetches the CLI (npx --no): it fails when the CLI is not downloaded yet.
+export function hf(args, o, { download = true } = {}) {
   const cli = process.env.HYPERFRAMES_CLI;
   if (cli) return run(process.execPath, [cli, ...args], o);
-  if (process.platform !== 'win32') return run('npx', ['--yes', 'hyperframes', ...args], o);
+  const npxArgs = [download ? '--yes' : '--no', '--', 'hyperframes', ...args];
+  if (process.platform !== 'win32') return run('npx', npxArgs, o);
   // On Windows npx is a .cmd that Node only starts through cmd.exe, which would read "&" or "|" in a line's text or a
   // path as shell syntax. Run npm's own npx-cli.js with node instead, and never fall back to a shell.
   const npxCli = winNpxCli();
   if (!npxCli) throw new Error('could not find npm\'s npx-cli.js; reinstall Node LTS, or set HYPERFRAMES_CLI to the hyperframes plugin\'s scripts/plugin-cli.mjs');
-  return run(process.execPath, [npxCli, '--yes', 'hyperframes', ...args], o);
+  return run(process.execPath, [npxCli, ...npxArgs], o);
 }
 
 // npx-cli.js next to node.exe (the Node installer), else next to whichever npx.cmd is on PATH (nvm-windows, Volta, scoop).
@@ -42,6 +44,20 @@ export function parakeetInstalled() {
   return parakeetYes;
 }
 export const PARAKEET_FIX = 'npx hyperframes models install parakeet   (one time, about 640 MB; ask the user first)';
+export const HYPERFRAMES_FIX = 'npx --yes -- hyperframes --version   (downloads the latest HyperFrames CLI, about 30 MB, on first use; ask the user first)';
+
+// What can transcribe here, without downloading anything: the CLI's version (null when it is not downloaded yet) and
+// which speech models are installed.
+export function hyperframesStatus() {
+  const o = { timeout: 60000 };
+  let cli = null;
+  try { cli = String(hf(['--version'], o, { download: false })).trim().split('\n').pop() || null; } catch { return { cli: null, parakeet: false, whisper: false }; }
+  let models = [];
+  try { models = JSON.parse(String(hf(['models', 'list', '--json'], o, { download: false }))).models || []; } catch { /* an older CLI */ }
+  const has = (engine) => models.some((m) => m.engine === engine && m.installed);
+  if (has('parakeet')) parakeetYes = true;
+  return { cli, parakeet: has('parakeet'), whisper: has('whisper') };
+}
 
 // 16 kHz mono first: what both of HyperFrames' engines want, and a much smaller file.
 export function transcribe(file, { tmpDir } = {}) {

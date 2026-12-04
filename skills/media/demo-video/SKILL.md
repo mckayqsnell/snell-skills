@@ -35,7 +35,7 @@ Then follow the path. **Recorded mode:** step 2 with `--recorded`, then [`refere
 
 Install only what the path and mode from step 1 need, the way [`tools/install.md`](tools/install.md) says (ask once, latest versions, Node first). In plain words: ffmpeg makes and cuts the video files (a few hundred MB); Playwright drives a browser out of sight; HyperFrames does the polished edit.
 
-Run `node "<skill>/scripts/check-setup.mjs"` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg only. It prints the OS, the one setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`), and `ok` or `MISSING` for each piece with the fix for this OS. Read only that OS file and follow it until the check prints `ready: yes`.
+Run `node "<skill>/scripts/check-setup.mjs"` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg and the transcriber instead of a browser. It prints the OS, the setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`, plus `os/browser.md` when it checks a browser), and `ok` or `MISSING` for each piece with the fix for this OS. Read only those files and follow them until the check prints `ready: yes`.
 
 - **Full** mode needs the HyperFrames plugin: [`tools/hyperframes.md`](tools/hyperframes.md) "Install". Until it is there, offer **Quick** mode, which never needs it.
 - **Recorded mode** transcribes the takes: [`tools/transcribe.md`](tools/transcribe.md) (a download on first use, and Parakeet first on Windows).

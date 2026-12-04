@@ -1,6 +1,7 @@
 // Step 6: the edit list she reads and approves before anything renders.
 //   node <skill>/scripts/editlist.mjs check  [edit/edl.json] [--work <folder>]   the exact pieces as JSON, with flags
 //   node <skill>/scripts/editlist.mjs list   [edit/edl.json]                     edit/plan.md: keeps and cuts, plain words
+//                                                                                (prints only the summary and chapters)
 //   node <skill>/scripts/editlist.mjs stills [edit/edl.json] [--pieces 1-8]      a frame from each piece, and contact sheets
 //   node <skill>/scripts/editlist.mjs proxy  [edit/edl.json] [--pieces 3-5 | --joins 1-6] [--max 180]
 //        a small, low-quality clip to check: whole pieces, or 2 s on each side of each join (never a full render)
@@ -9,8 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { args, workDir, source, ffmpeg, writeAtomic } from './media.mjs';
-import { clock, pieceList } from './timeline.mjs';
+import { args, workDir, workPath, source, ffmpeg, writeAtomic } from './media.mjs';
+import { clock, pieceList, chapters } from './timeline.mjs';
 import { resolvePlan } from './plan.mjs';
 
 const said = (r, s) => {
@@ -20,18 +21,24 @@ const said = (r, s) => {
   return ws.length <= 16 ? text : `${ws.slice(0, 7).map((w) => w.text).join(' ')} … ${ws.slice(-6).map((w) => w.text).join(' ')}`;
 };
 
-export function planMd(r) {
+// edit/plan.md, the list she approves, and the short summary printed for you: the length and the chapters.
+function planMd(r) {
   const { segments, plan, manifest: m } = r;
   const name = (id) => source(m, id).name;
   const kept = segments.reduce((a, s) => a + s.len, 0);
-  const chapters = segments.filter((s) => s.chapter).length;
-  const md = [`# Edit list: ${plan.title || r.name}`, '',
-    `**${clock(r.total, 0)}** long, from ${clock(r.footage, 0)} of footage (${Math.round((kept / r.footage) * 100)}% kept). ${segments.length} pieces${chapters ? `, ${chapters} chapters` : ''}.`
-    + `${r.cards.title ? ` Title card ${r.cards.seconds} s.` : ''}${r.cards.end ? ` End card ${r.cards.seconds} s.` : ''}`, '',
-    'Read it top to bottom: this is the order the video plays. Say "looks good", or which piece to move, trim, add or drop.', ''];
-  if (!segments[0].chapter) md.push('## (before the first chapter)', '');
+  const chs = chapters(segments, r.total);
+  // the video's chapters: the first starts at piece 1 and 0:00, the rest at their pieces
+  const heads = new Map(chs.map((c, k) => [k ? segments.filter((s) => s.chapter)[k].n : 1, c]));
+  const card = (x) => +x.toFixed(2);
+  const summary = [`# Edit list: ${plan.title || r.name}`, '', `<!-- edl.json ${r.edlHash}: render.mjs checks this is the list she approved -->`, '',
+    `**${clock(r.total, 0)}** long, from ${clock(r.footage, 0)} of footage (${Math.round((kept / r.footage) * 100)}% kept). ${segments.length} pieces${chs.length ? `, ${chs.length} chapters` : ''}.`
+    + `${r.cards.title ? ` Title card ${card(r.cards.seconds)} s.` : ''}${r.cards.end ? ` End card ${card(r.cards.seconds)} s.` : ''}`, ''];
+  if (chs.length) summary.push('| Chapter | Starts at | Length |', '|---|---|---|', ...chs.map((c) => `| ${c.title} | ${clock(Math.floor(c.start), 0)} | ${clock(c.end - c.start, 0)} |`), '');
+  if (r.notes.length) summary.push('## To check', '', ...r.notes.map((n) => `- ${n}`), '');
+  const md = [...summary, 'Read it top to bottom: this is the order the video plays. Say "looks good", or which piece to move, trim, add or drop.', ''];
   for (const s of segments) {
-    if (s.chapter) md.push(...(s.n > 1 ? [''] : []), `## ${s.chapter} · at ${clock(Math.floor(s.at), 0)}`, '');
+    const h = heads.get(s.n);
+    if (h) md.push(...(s.n > 1 ? [''] : []), `## ${h.title} · at ${clock(Math.floor(h.start), 0)}`, '');
     const words = said(r, s);
     md.push(`${s.n}. **Keep** ${name(s.src)} ${clock(s.from)} to ${clock(s.to)} (${clock(s.len, 0)}). ${s.why || ''}${words ? `\n   “${words}”` : ''}`);
     for (const n of s.notes) md.push(`   - check: ${n}`);
@@ -39,32 +46,34 @@ export function planMd(r) {
   const cut = r.cut;
   md.push('', `## Cut (${cut.length} parts, ${clock(cut.reduce((a, c) => a + c.to - c.from, 0), 0)})`, '');
   for (const c of cut) md.push(`- ${name(c.src)} ${clock(c.from)} to ${clock(c.to)} (${clock(c.to - c.from, 0)}): ${c.why}`);
-  if (r.notes.length) md.push('', '## To check', '', ...r.notes.map((n) => `- ${n}`));
-  return md.join('\n') + '\n';
+  return { md: md.join('\n') + '\n', summary: summary.join('\n') + '\n' };
 }
 
+// A frame from each piece, and contact sheets of 12. ffmpeg runs in the preview folder with bare names, so a "%" in
+// the work folder's path is never read as a frame number.
 async function stills(r, sel) {
-  const dir = path.join(r.work, 'edit', 'preview');
+  const dir = workPath(r.work, 'edit', 'preview');
+  // workDir() found manifest.json in r.work: this is a work folder, so its preview folder is ours to empty
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  const still = (n) => `piece-${String(n).padStart(3, '0')}.jpg`;
   let i = 0;
   for (const s of sel) {
     const src = source(r.manifest, s.src).path;
-    await ffmpeg(['-ss', ((s.from + s.to) / 2).toFixed(2), '-i', src, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', path.join(dir, `piece-${String(s.n).padStart(3, '0')}.jpg`)]);
-    fs.copyFileSync(path.join(dir, `piece-${String(s.n).padStart(3, '0')}.jpg`), path.join(dir, `.seq-${String(++i).padStart(3, '0')}.jpg`));
+    await ffmpeg(['-ss', ((s.from + s.to) / 2).toFixed(2), '-i', src, '-frames:v', '1', '-update', '1', '-vf', 'scale=480:-2', '-q:v', '4', still(s.n)], { cwd: dir });
+    fs.copyFileSync(path.join(dir, still(s.n)), path.join(dir, `.seq-${String(++i).padStart(3, '0')}.jpg`));
   }
   const sheets = [];
   for (let start = 1, k = 1; start <= i; start += 12, k++) {
     const rows = Math.ceil(Math.min(12, i - start + 1) / 4);
-    const out = path.join(dir, `sheet-${k}.jpg`);
-    await ffmpeg(['-start_number', String(start), '-i', path.join(dir, '.seq-%03d.jpg'), '-frames:v', '1', '-vf', `tile=4x${rows}:padding=6:color=white`, '-q:v', '4', out]);
-    sheets.push(out);
+    await ffmpeg(['-start_number', String(start), '-i', '.seq-%03d.jpg', '-frames:v', '1', '-update', '1', '-vf', `tile=4x${rows}:padding=6:color=white`, '-q:v', '4', `sheet-${k}.jpg`], { cwd: dir });
+    sheets.push(path.join(dir, `sheet-${k}.jpg`));
   }
   for (const f of fs.readdirSync(dir)) if (f.startsWith('.seq-')) fs.rmSync(path.join(dir, f));
-  return { stills: sel.map((s) => `piece-${String(s.n).padStart(3, '0')}.jpg`), sheets, note: 'sheets go left to right, top to bottom, in piece order' };
+  return { stills: sel.map((s) => still(s.n)), sheets, note: 'sheets go left to right, top to bottom, in piece order' };
 }
 
 async function proxy(r, parts, max) {
-  const out = path.join(r.work, 'edit', 'preview', 'proxy.mp4');
+  const out = workPath(r.work, 'edit', 'preview', 'proxy.mp4');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   let total = 0; const take = [];
   for (const p of parts) { if (total >= max) break; const len = Math.min(p.to - p.from, max - total); take.push({ ...p, to: p.from + len }); total += len; }
@@ -85,9 +94,10 @@ async function main() {
   if (cmd === 'check') {
     console.log(JSON.stringify({ length: clock(r.total, 1), seconds: +r.total.toFixed(2), pieces: r.segments.map((s) => ({ n: s.n, src: s.src, from: +s.from.toFixed(3), to: +s.to.toFixed(3), at: clock(s.at), ...(s.chapter ? { chapter: s.chapter } : {}), ...(s.notes.length ? { notes: s.notes } : {}) })), shape: r.shape, cards: { title: r.cards.title?.kind || null, end: r.cards.end?.kind || null }, notes: r.notes }, null, 1));
   } else if (cmd === 'list') {
-    const md = planMd(r);
-    writeAtomic(path.join(work, 'edit', 'plan.md'), md);
-    console.log(md);
+    const { md, summary } = planMd(r);
+    const file = workPath(work, 'edit', 'plan.md');
+    writeAtomic(file, md);
+    console.log(`${summary}\nThe whole list (every piece and cut, for her): ${file}`);
   } else if (cmd === 'stills') {
     console.log(JSON.stringify(await stills(r, sel), null, 1));
   } else if (cmd === 'proxy') {

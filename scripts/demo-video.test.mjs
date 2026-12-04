@@ -7,8 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { similarity, pickTake, lineStart, fit, elevenKey, pythonPath } from '../skills/media/demo-video/scripts/voice.mjs';
 import { packsFrom, isMp3 } from '../skills/media/demo-video/scripts/sfx-packs.mjs';
-import { snap, layout, remapWords, quietest, safeJoin } from '../skills/media/demo-video/scripts/edl.mjs';
-import { phrases } from '../skills/media/demo-video/scripts/cutplan.mjs';
+import { layout, remapWords } from '../skills/media/demo-video/scripts/edl.mjs';
+import { snap, quietest, safeJoin } from '../skills/media/demo-video/scripts/snap.mjs';
+import { phrases } from '../skills/media/demo-video/scripts/phrases.mjs';
 
 test('similarity: 1 for the same words, lower for dropped ones, ignores case and punctuation', () => {
   assert.equal(similarity('Done. Nothing to fix by hand.', 'done nothing to fix by hand'), 1);

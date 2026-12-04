@@ -1,5 +1,5 @@
-// ffmpeg and file helpers for edit-video: probing, progress, the encoder test, free space, cloud folders, the work
-// folder's manifest. Every other script imports this.
+// ffmpeg and file helpers for edit-video: probing, progress, the encoder test, free space, the work folder and its
+// manifest. Every other script imports this.
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,23 +24,44 @@ export const resolveHome = (p) => path.resolve(String(p).replace(/^~(?=$|[\\/])/
 
 // --- The work folder and its manifest ---
 // The work folder holds everything this skill writes: audio, words, the edit list, temp files and the outputs. Never
-// the originals. Default: C:\VideoWork\<name> on Windows, ~/VideoWork/<name> elsewhere.
-export function defaultWorkRoot() { return WIN ? 'C:\\VideoWork' : path.join(os.homedir(), 'VideoWork'); }
+// the originals. Default: VideoWork/<name> in the user's home (%USERPROFILE%\VideoWork on Windows).
+export function defaultWorkRoot() { return path.join(os.homedir(), 'VideoWork'); }
 export function workDir(flags) {
   const dir = resolveHome(flags.work || process.cwd());
   if (!fs.existsSync(path.join(dir, 'manifest.json'))) throw new Error(`no manifest.json in ${dir}: run preflight.mjs first, then pass --work "<work folder>"`);
   return dir;
 }
+// Whether p is inside dir (not dir itself), after following links where they exist.
+const real = (p) => { const full = path.resolve(p); try { return fs.realpathSync.native(full); } catch { const up = path.dirname(full); return up === full ? full : path.join(real(up), path.basename(full)); } };
+export function isInside(dir, p) { const r = path.relative(real(dir), real(p)); return Boolean(r) && !r.startsWith('..') && !path.isAbsolute(r); }
+export const samePath = (a, b) => { const x = real(a); const y = real(b); return WIN ? x.toLowerCase() === y.toLowerCase() : x === y; };
+// A path to write inside the work folder; anything that would land outside it is refused.
+export function workPath(work, ...parts) {
+  const p = path.resolve(work, ...parts);
+  if (!isInside(work, p)) throw new Error(`refusing to write ${p}: it is outside the work folder ${work}`);
+  return p;
+}
 export function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (fallback !== undefined) return fallback; throw new Error(`cannot read ${file}: ${e.message}`); } }
+// Windows: a virus scanner or sync app may hold a new file a moment, so a rename tries again a few times.
+export function renameRetry(from, to) {
+  for (let i = 0; ; i++) { try { fs.renameSync(from, to); return; } catch (e) { if (i > 5 || !WIN) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } }
+}
 // Written to a temp file and renamed, so a crash or a closed laptop never leaves half a file.
 export function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.part`;
   fs.writeFileSync(tmp, text);
-  // Windows: a virus scanner or sync app may hold the file a moment, so try again a few times.
-  for (let i = 0; ; i++) { try { fs.renameSync(tmp, file); return; } catch (e) { if (i > 5 || !WIN) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } }
+  renameRetry(tmp, file);
 }
-export const loadManifest = (work) => readJson(path.join(work, 'manifest.json'));
+// Source ids name files and folders (audio/<id>.wav, words/<id>/), so only preflight's own ids are accepted.
+export const SOURCE_ID = /^s\d+$/;
+export function loadManifest(work) {
+  const m = readJson(path.join(work, 'manifest.json'));
+  if (!Array.isArray(m.sources)) throw new Error(`${path.join(work, 'manifest.json')} has no "sources": run preflight.mjs again`);
+  const bad = m.sources.filter((s) => !SOURCE_ID.test(String(s.id)));
+  if (bad.length) throw new Error(`manifest.json has source ids that preflight never writes (${bad.map((s) => JSON.stringify(s.id)).join(', ')}): run preflight.mjs again`);
+  return m;
+}
 export const saveManifest = (work, m) => writeAtomic(path.join(work, 'manifest.json'), JSON.stringify(m, null, 1) + '\n');
 export const source = (m, id) => { const s = m.sources.find((x) => x.id === id); if (!s) throw new Error(`no source "${id}" (the manifest has ${m.sources.map((x) => x.id).join(', ')})`); return s; };
 
@@ -58,7 +79,7 @@ export function probe(file) {
 }
 let filterSet; let encoderSet;
 export function hasFilter(name) { filterSet ??= new Set([...run('ffmpeg', ['-hide_banner', '-filters']).matchAll(/^\s*[.A-Z|]{2,3}\s+(\w+)\s/gm)].map((m) => m[1])); return filterSet.has(name); }
-export function hasEncoder(name) { encoderSet ??= new Set([...run('ffmpeg', ['-hide_banner', '-encoders']).matchAll(/^\s*[VAS][.\w]{5}\s+(\S+)/gm)].map((m) => m[1])); return encoderSet.has(name); }
+function hasEncoder(name) { encoderSet ??= new Set([...run('ffmpeg', ['-hide_banner', '-encoders']).matchAll(/^\s*[VAS][.\w]{5}\s+(\S+)/gm)].map((m) => m[1])); return encoderSet.has(name); }
 
 // --- Running ffmpeg with progress ---
 // Resolves when ffmpeg exits 0. total (seconds of output) turns -progress into a 0-1 fraction for onProgress.
@@ -124,36 +145,13 @@ export function pickEncoder({ height = 1080, fps = 30, want = process.env.EDIT_V
   throw new Error(`no H.264 encoder works here (${tried.join('; ')}): the ffmpeg build needs libx264`);
 }
 
-// --- Disk and cloud folders ---
+// --- Disk ---
 export function freeBytes(dir) {
   let d = path.resolve(dir);
   while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
   try { const s = fs.statfsSync(d); return s.bavail * s.bsize; } catch { return null; }
 }
 export const gb = (n) => `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`;
-// A folder a sync app owns: OneDrive (and the folders Windows backs up to it), iCloud, Dropbox, Google Drive.
-export function cloudFolder(p, env = process.env) {
-  const full = path.resolve(p);
-  const inside = (dir) => { const r = path.relative(dir, full); return r && !r.startsWith('..') && !path.isAbsolute(r); };
-  const od = [env.OneDrive, env.OneDriveConsumer, env.OneDriveCommercial].filter(Boolean).find(inside);
-  if (od) return 'OneDrive';
-  const parts = full.split(/[\\/]/);
-  if (parts.some((x) => /^OneDrive( - .+)?$/i.test(x) || /^OneDrive-/i.test(x))) return 'OneDrive';
-  if (/[\\/]Library[\\/]Mobile Documents[\\/]/.test(full) || parts.includes('iCloudDrive')) return 'iCloud';
-  if (parts.some((x) => /^Dropbox( \(.+\))?$/i.test(x))) return 'Dropbox';
-  if (parts.some((x) => /^(Google Drive|GoogleDrive-.+|My Drive)$/i.test(x))) return 'Google Drive';
-  if (/[\\/]Library[\\/]CloudStorage[\\/]/.test(full)) return 'a cloud folder';
-  return null;
-}
-// Windows: whether a OneDrive file is only a placeholder in the cloud (reading it downloads it first).
-export function cloudOnly(file) {
-  if (!WIN) return null;
-  try {
-    const out = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[int](Get-Item -LiteralPath $env:EV_FILE -Force).Attributes'], { env: { ...process.env, EV_FILE: file }, timeout: 20000 });
-    const attr = Number(out.trim());
-    return Boolean(attr & 0x1000 || attr & 0x40000 || attr & 0x400000); // offline, recall on open, recall on data access
-  } catch { return null; }
-}
 
 // --- A font for title cards (drawtext) ---
 export function fontFile() {

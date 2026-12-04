@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cloudFolder } from './cloud.mjs';
 
 const args = process.argv.slice(2);
 const printOnly = args.includes('--print-path');
@@ -22,9 +23,8 @@ const isRepo = fs.existsSync(path.join(app, 'package.json')) || fs.existsSync(pa
 const ws = isRepo || !name ? path.join(path.dirname(app), name || `${path.basename(app)}-demo-video`) : path.join(app, name);
 if (printOnly) { console.log(ws); process.exit(0); }
 // Windows backs Desktop, Documents and Pictures up to OneDrive by default: takes and frames there go to the cloud.
-const inside = (dir, p) => { const r = path.relative(dir, p); return r && !r.startsWith('..') && !path.isAbsolute(r); };
-const cloud = [process.env.OneDrive, process.env.OneDriveConsumer, process.env.OneDriveCommercial].filter(Boolean).find((dir) => inside(dir, ws));
-if (cloud) console.error(`warning: ${ws} is inside OneDrive (${cloud}), so its recordings and frames sync to the cloud. Ask the user; a folder like ${path.join(os.homedir(), 'DemoVideos')} stays on this machine.`);
+const cloud = cloudFolder(ws);
+if (cloud) console.error(`warning: ${ws} is inside ${cloud}, so its recordings and frames sync to the cloud. Ask the user; a folder like ${path.join(os.homedir(), 'DemoVideos')} stays on this machine.`);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const copy = (from, to) => {
   if (fs.existsSync(to)) return;

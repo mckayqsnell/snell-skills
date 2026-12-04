@@ -13,11 +13,13 @@ Word times for any audio or video file, on this machine. The engine is HyperFram
 
 By hand: `npx hyperframes transcribe <file>`.
 
+**The CLI downloads on first use** (the latest HyperFrames, about 30 MB; it needs Node 22.19 or newer). `check-setup.mjs` checks for it without downloading. When it is missing, ask first, then fetch it with `npx --yes -- hyperframes --version`. That is the only step that downloads it; the scripts then use the same copy.
+
 ## Engines
 
 - **Parakeet:** better word times. `npx hyperframes models install parakeet`, one time, about 640 MB: ask first.
 - **whisper:** the fallback on macOS and Linux. Its word times can be coarse; when the script warns about that, offer Parakeet, then transcribe again.
-- **Windows:** only Parakeet works out of the box (whisper would be built from source, with CMake and Visual Studio's C++ tools), so install it before the first run. Windows on ARM laptops can't run it yet: say so and skip the steps that transcribe.
+- **Windows:** only Parakeet works out of the box (whisper would be built from source, with CMake and Visual Studio's C++ tools), so install it before the first run. Windows on ARM laptops can't run it yet: say so. A skill that cuts from the words (edit-video) then has no transcript: offer to work from the user's own notes of what to keep, with times.
 
 ## Good to know
 
