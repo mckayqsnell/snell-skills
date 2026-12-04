@@ -1,5 +1,61 @@
 # snell-skills
 
+## 1.3.0
+
+### Minor Changes
+
+- cdbc0c6: **demo-video** can now talk, has new sounds, and edits demos you recorded yourself:
+  
+  - **Voiceover** (opt-in, asked in the interview): `voice.mjs check` says which voices this machine can run, with sizes, memory and license. Ming-3.0 (free, MIT) and Fish Drama 3 (the best free voice, 32 GB+ Macs, free for business use only under $500k revenue) run locally through mlx-audio; Kokoro runs anywhere; ElevenLabs (`eleven_v4`) is opt-in with a key in `ELEVENLABS_API_KEY` or `~/.config/snell-skills/local.env`, never printed. `samples` makes a page to pick a voice by ear. Fish and Ming can copy the user's own voice from a 20-second recording, which never leaves the machine.
+  - The script comes first and the edit fits the voice: `make` keeps the best of 2 takes per line (it transcribes each and checks it says the words), and `place` lays the lines on the cut and says which need a longer beat. Videos with a voice master to −16 LUFS.
+  - **Sound packs** (opt-in): `sfx-packs.mjs get soft` fetches the latest uisfx pack (12 packs, CC0) from GitHub, one fixed repo, MP3 files only, nothing run. `sfx.mjs --pack soft` uses it for clicks and keys, and any mark named `sfx:<cue>` (or `--at cue@t`) plays that cue. HyperFrames' own sounds stay the default. `sfx.mjs` now reads each sound once, so long takes stay one short ffmpeg command (and works with ffmpeg 9).
+  - **Recorded mode**: give `/demo-video` a video file or a folder of takes. It transcribes them locally, interviews the user for the vital features, drafts a cut, and shows a cut plan page to approve (`cutplan.mjs`). `edl.mjs` cuts several takes on whole words, at the quietest point near each word edge, with 30 ms fades, flags any join inside a phrase, speeds up waits, and cleans the voice. `kit.face()` puts the user's face in a round bubble that never zooms, and hides the webcam baked into the recording. A recording guide covers OBS, Loom, Cap, Screen Studio and QuickTime.
+  - **Interview first:** before any check or install, one menu round asks what we start from (record the app hands-free, a recording you made, or long footage, which goes to `edit-video`), what the video is for, how long, and the feel (Full or Quick). Each question has a suggested pick and its trade-off.
+  - **Only the tools that path needs:** `check-setup.mjs --recorded` checks ffmpeg only (no Playwright, no browser), and Quick mode never asks for the HyperFrames plugin.
+  - the setup step installs each tool's latest release (it looks the version up first) and offers updates; versions in the skill are minimums, never pins.
+- c66454a: **New skill: edit-video.** Trims hours of footage you already have (training videos, recorded classes) into one tighter video, with chapters, topic clips and subtitles. Works on Windows, macOS and Linux with ffmpeg and a local transcriber; no browser, nothing uploaded.
+  
+  - Asks four plain questions first, then checks only the tools this job needs (ffmpeg, Node, the HyperFrames CLI and a speech model, downloading nothing) and asks before every install.
+  - Looks at every file before the heavy work: length, picture, sound, variable frame rate, the disk space needed, and files in OneDrive or another synced folder (with an offer to copy them to a local work folder). The originals are never changed.
+  - Pulls the sound out first, then transcribes it in 10-minute pieces with a little overlap. Progress is saved after each piece, so a closed laptop or a crash picks up where it stopped.
+  - Writes a readable transcript with pauses, fillers and redos marked, an outline with chapters, and an edit list you approve (keeps and cuts, each with a reason) before anything renders. Stills and a small proxy clip let you check the cuts.
+  - Renders with a hardware encoder when one works, cuts at quiet spots with short sound fades, sets the loudness for a voice, and writes the video with chapter markers, a YouTube chapter list, topic clips and `.srt` subtitles (burned in where ffmpeg can). A second render only redoes the pieces that changed.
+  - demo-video: its cut helpers (`snap.mjs`, `phrases.mjs`) are now shared with edit-video, and it hands long footage to edit-video. Same behavior.
+  - The shared Playwright and Chrome sign-in notes moved to their own `browser` group, and `find-playwright.mjs` and the browser setup rows now live in demo-video only (`os/browser.md`), so skills that drive no browser don't carry them. `check-setup.mjs --recorded` now also checks the transcriber.
+- 1be9d29: **e2e-test, demo-video, html-plan, html-explain, html-house-style:** browsers run through `playwright-cli` only, and always headless, so no Chrome window pops up and takes your focus.
+  
+  - The Playwright MCP is gone from the skills. A short side note covers agents with no terminal: use the app's own browser (Claude Code desktop's Browser pane, Codex desktop's in-app browser).
+  - Every skill now says headless outright: no `--headed`, `--ui`, plain `--debug`, trace or report viewers, and the HyperFrames preview starts with `--no-open`, unless you ask to watch.
+  - Testing an app as you: the skill attaches to your Chrome once through the Playwright Extension, saves only that app's cookies and localStorage, then tests headless. It reads the token from `PLAYWRIGHT_MCP_EXTENSION_TOKEN`, or from `~/.config/playwright/extension-token`. The README shows how to save it.
+- cc0093f: **html-plan, html-explain, html-house-style:** hard words get a hover card, and pages use fewer of them.
+  
+  - A hard word stays in the sentence. It is orange, with an orange dotted line. Point at it, Tab to it or tap it: a card shows the word, what it means and one example.
+  - The old box for a word is gone. The word check warns when a page still has one. It also warns when a page has more than 8 hover words, or a card has no example.
+  - The reader is an engineer. Pages never explain app, cron, migration or webhook. Short forms every engineer knows (API, PR, CI, MCP, AWS, SQL) are fine as they are. Others, like SDK or OAuth, still get a card.
+  - A glossary only when a page has 5 or more hover words.
+  - Each block in a section now has a gap above it. A note no longer sits right on a table.
+
+### Patch Changes
+
+- aa89d7e: **demo-video** now works on Windows and Linux, and picks the setup for the machine it's on:
+  
+  - a new `check-setup.mjs` says which OS this is, which `os/macos.md`, `os/windows.md` or `os/linux.md` to read, and whether ffmpeg (with libx264), Playwright and a browser it really starts are ready, with the fix for that OS; SKILL.md step 1 runs it and reads only that file;
+  - on Linux it gives the right fixes for Playwright's Chromium and its system libraries, Fedora's ffmpeg, Alpine (no browsers) and HyperFrames on ARM (no Chrome download there, so it points HyperFrames at Playwright's Chromium);
+  - the recorder and `sheet.mjs` try Chrome, then Edge on Windows, then Playwright's Chromium;
+  - it finds a global `playwright-cli` on Windows too (it used to need `sh`), reading npm's and pnpm's `.cmd` shims (and newer pnpm's sh shim on macOS and Linux), with npm's global folder as a fallback;
+  - cleanup closes its browser sessions on Windows (Node won't start the `.cmd` shim without a shell, so the error was hidden and browsers stayed open), and says so when it can't close one; session names are now checked to be plain names;
+  - the recorder gets the page size right on Windows: when the window frame doesn't match the built-in guess (on Windows it's bigger, so every take stopped with "page is 624x353"), it pins the page size over CDP and keeps the forced scale, so frames stay full size;
+  - the ffmpeg frame list uses bare file names, so Windows drive letters and backslashes never reach it;
+  - `platforms/web.md` says how the page size is pinned, and to record from the page `launch()` returns;
+  - the setup table gives the Windows install for ffmpeg (`winget install Gyan.FFmpeg`) and the Playwright install command, and says to quote paths with spaces;
+  - tools installed a moment ago work without a restart: the scripts read the PATH Windows has now and also look in winget's own package folder (where ffmpeg goes on a laptop without admin rights), npm's global folder and an ffmpeg unzipped into `%LOCALAPPDATA%\ffmpeg`;
+  - the winget lines accept the first-run terms and never stop for a prompt; Node's line warns it needs an admin OK (IT may have to install it);
+  - on Windows, transcribing uses HyperFrames' Parakeet model (whisper there would be built from source), and the check says when it is missing; Kokoro's venv uses Windows' `Scripts\python.exe` and gets setup lines off a Mac;
+  - `os/windows.md` covers PowerShell only (offers Git for Windows, `npm.cmd`, `Invoke-Item`), installing the plugin with `/plugin`, and keeping the workspace out of OneDrive, which `setup.mjs` now warns about; `setup.mjs` also expands a leading `~`;
+  - deletes retry when Windows briefly holds a file, and each script knows it was run directly even through a junction or a drive letter in other case;
+  - takes no longer fail now and then with "Invalid data found when processing input": screencast frames can arrive out of order, so the recorder sorts them before writing the ffmpeg list.
+- ee3bed5: All skills: a cleanup pass. Same behavior, shorter files. demo-video installs the latest mlx-audio instead of a pinned version, and the skills check current tool docs instead of quoting versions.
+
 ## 1.2.0
 
 ### Minor Changes

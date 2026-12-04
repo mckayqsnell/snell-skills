@@ -1,7 +1,7 @@
 {
   "name": "snell-skills",
   "displayName": "Snell Skills",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Repeatable workflow skills for coding agents: html-plan (plans a coding job as one page you answer in one paste), html-explain (a page that teaches a topic), html-house-style (the shared look for any page you read), e2e-test (tests what you just built in the real app, headless), demo-video (hands-free demo videos of your app), edit-video (trims hours of footage you already have into a tight video with chapters, clips and subtitles) and to-markdown (turns files into Markdown an agent can read).",
   "author": {
     "name": "McKay Snell",
