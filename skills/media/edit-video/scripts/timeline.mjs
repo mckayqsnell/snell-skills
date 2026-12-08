@@ -160,6 +160,7 @@ export function wrap(text, chars = 42) {
   text = String(text).replace(/\s+/g, ' ').trim();
   if (text.length <= chars) return text;
   const words = text.split(' '); let best = null;
+  if (words.length < 2) return text; // one long word (a URL, say): nowhere to break it
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' '); const b = words.slice(i).join(' ');
     const score = Math.max(a.length, b.length);

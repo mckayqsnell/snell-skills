@@ -108,6 +108,14 @@ fs.writeFileSync(edl, approved);
 const unapproved = refused('render.mjs', '--work', work);
 if (unapproved.status === 0 || !/not approved yet/.test(unapproved.stderr)) fail(`render ran an edit list she had not approved: ${unapproved.stderr}`);
 node('editlist.mjs', 'approve', '--work', work);
+// the yes is to the cuts, not only to edl.json: new word times (words run again) move the cut points, so render
+// refuses until the list is shown again
+const wordsFile = path.join(work, 'words', 's1.json');
+const wordsBefore = fs.readFileSync(wordsFile, 'utf8');
+fs.writeFileSync(wordsFile, JSON.stringify(JSON.parse(wordsBefore).map((w) => ({ ...w, start: w.start + 0.7, end: w.end + 0.7 }))));
+const moved = refused('render.mjs', '--work', work);
+if (moved.status === 0 || !/not from this edl\.json/.test(moved.stderr)) fail(`render ran cuts she had not seen: ${moved.stderr}`);
+fs.writeFileSync(wordsFile, wordsBefore);
 const out = JSON.parse(node('render.mjs', '--work', work));
 if (Math.abs(out.seconds - chk.seconds) > 0.2) fail(`the video is ${out.seconds} s, the plan ${chk.seconds} s`);
 if (out.clips[0] && !/01-opening/.test(out.clips[0].file)) fail(`the first clip is ${out.clips[0].file}`);

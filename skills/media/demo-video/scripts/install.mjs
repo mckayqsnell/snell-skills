@@ -48,7 +48,7 @@ export function plan(name, { m = detectOs(), version, update = false } = {}) {
   const v = entry?.hf ? version || jobVersion().version || 'latest' : undefined;
   const command = commandText(entry, { version: v });
   const kind = !entry || !command ? 'manual' : entry.machine || !runs ? 'person' : 'run';
-  return { id, entry, command, version: v, kind, text: entry?.text || null, note: noteFor(id, command, { later: id === 'hyperframes' }) };
+  return { id, entry, command, version: v, kind, text: entry?.text || null, note: noteFor(id, command, { later: id === 'hyperframes', person: kind === 'person' }) };
 }
 
 // [program, arguments] for a tools.mjs entry. Windows: npm is a .cmd, so npm's own npm-cli.js runs under node.

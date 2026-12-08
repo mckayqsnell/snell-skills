@@ -435,13 +435,16 @@ export const runExe = (prog, { platform = process.platform, find = findTool } = 
 
 // The ask for one tool, in plain words (tools/install.md): what, who, the license, the size, why it is safe and the
 // exact command. The agent pastes it in the chat as it is and waits for a clear yes. null for an unknown tool.
-export function noteFor(id, command, { later = false, tools = loadTools() } = {}) {
+export function noteFor(id, command, { later = false, person = false, tools = loadTools() } = {}) {
   const t = tools[id];
   if (!t) return null;
   const license = t.business === false ? `License: ${t.license}.` : `License: ${t.license}, fine for business use.`;
   const terms = /--accept-/.test(command || '') ? ' (the --accept flags agree to winget\'s and the package\'s terms)' : '';
-  // sudo asks for the user's password, which the agent never types: the user runs it
+  // sudo asks for the user's password, and a machine-wide install (person: true) asks for admin rights. The agent
+  // never types a password or approves an admin prompt: the user runs these.
   const sudo = /^sudo\s/.test(command || '');
-  const run = !command ? '' : sudo ? ` Please run this yourself in a terminal (it asks for your password): ${command}${terms}.` : ` I will run: ${command}${terms}.`;
-  return `I need ${t.what}. It is made by ${t.who}. ${license} Download: ${t.size}. Why it is safe: ${t.trust[0].toLowerCase()}${t.trust.slice(1)}.${run}${later && t.later ? ` ${t.later}` : ''} ${sudo ? 'Tell me when it is done.' : 'OK to go ahead?'}`;
+  const own = sudo || person;
+  const ask = sudo ? 'it asks for your password' : 'it needs admin rights, so Windows may ask you to approve it';
+  const run = !command ? '' : own ? ` Please run this yourself in a terminal (${ask}): ${command}${terms}.` : ` I will run: ${command}${terms}.`;
+  return `I need ${t.what}. It is made by ${t.who}. ${license} Download: ${t.size}. Why it is safe: ${t.trust[0].toLowerCase()}${t.trust.slice(1)}.${run}${later && t.later ? ` ${t.later}` : ''} ${own ? 'Tell me when it is done.' : 'OK to go ahead?'}`;
 }

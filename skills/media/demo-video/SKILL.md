@@ -9,7 +9,7 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 
 **This skill's folder** (`<skill>` below; use its full path from elsewhere) holds `scripts/` (copied into each video's workspace), `os/` (setup per OS), `tools/` (one file per outside tool: install, versions, how to run it), `platforms/` (each kind of app) and `references/` (the edit and the review). Read a file only when a step sends you to it.
 
-**The scripts are a head start, not a contract.** Run them first: they usually just work. If one breaks (a tool version that renamed or dropped something, an app the script didn't expect), read the error, check that tool's docs for the version installed (`node recorder/find-playwright.mjs` prints Playwright's path and version), and fix the workspace copy in `recorder/` or write your own script for the same job. Keep what each script is for: the event log (`raw/<clip>.events.json`) that `cut.mjs` and `demo-kit.js` read, 3200 px frames, a closed browser at the end. Note what you changed in `NOTES.md`; never edit the skill's own copies.
+**The scripts are a head start, not a contract.** Run them first: they usually just work. If one breaks (a tool version that renamed or dropped something, an app the script didn't expect), read the error, check that tool's docs for the version installed (`node recorder/find-playwright.mjs` prints Playwright's path and version), and fix the workspace copy in `recorder/` or write your own script for the same job. Keep what each script is for: the event log (`raw/<clip>.events.json`) that `cut.mjs` and `demo-kit.js` read, 3200 px frames, a closed browser at the end. Note what you changed in `NOTES.md`; never edit the skill's own copies. Never skip a step or swap in a tool of your own: the steps are where the user says yes.
 
 **Headless, always** (`tools/playwright-cli.md`). Drive the app with the recorder's headless browser or headless `playwright-cli`, never a window on the user's screen.
 
@@ -25,9 +25,20 @@ Your first reply starts with this block, before any command. Where an answer is 
 > 2. Length, shape and mode (Full or Quick).
 > 3. Frame rate, the render time at 30 and 60 fps ([`references/timing.md`](references/timing.md)), and that it uses a fair share of their usage (recording, rendering, two critic sub-agents).
 
-**Write it even if they said yes to everything.** That yes only means you don't wait for a reply. Never claim a plan you did not show. Update it after the interview (step 1) if the answers changed it.
+**Send it as your reply, then end your turn, even if they said yes up front.** Thinking does not count, and a plan only in `PLAN.md` does not count. If they said yes before, their next message means go. Answers to questions are not a yes to the plan. Never claim a plan you did not show. Update it after the interview (step 1) if the answers changed it.
 
-Then save it as `PLAN.md` next to the app's folder, never inside it, with your file tool (Windows: `[IO.File]::WriteAllText`, `os/windows.md`). Pass `--plan <that file>` to `check-setup.mjs` and `setup.mjs`: `check-setup.mjs` refuses to run without it (exit 4), and `setup.mjs` copies it into the workspace. Only when there is truly no plan to show (a re-run to check one tool), use `--no-plan "<why>"` and tell the user why.
+After their answer, save it as `PLAN.md` next to the app's folder, never inside it, with your file tool (Windows: `[IO.File]::WriteAllText`, `os/windows.md`). Pass `--plan <that file>` to `check-setup.mjs` and `setup.mjs`: `check-setup.mjs` refuses to run without it (exit 4), and `setup.mjs` copies it into the workspace. Only when there is truly no plan to show (a re-run to check one tool), use `--no-plan "<why>"` and tell the user why.
+
+## Stops an early yes never skips
+
+A user who answers everything up front ("yes to everything") still gets every stop. Each of these replies ends your turn, and only their next message lets you go on:
+
+1. The plan.
+2. Each install or download note.
+
+An early yes lets you keep each stop short. It never lets you skip one, or run the next step in the same turn. A yes given before the user saw the facts is not a yes to them: they may not like the size or the source. Ending your turn does not end the job: they answer, and you go on with nothing lost. So stop, even in a run where no one seems to be watching.
+
+**If a download fails or is blocked, stop and tell the user.** Never try it another way, such as `curl` by its full path or a script you write.
 
 ## 1. Interview first
 

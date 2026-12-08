@@ -26,6 +26,7 @@ Two critic sub-agents review every render with fresh eyes: they see what is in t
 > `P0|P1|P2 · t=12.3s · where · problem → exact change · what stays`
 > P0 breaks the read or looks broken; P1 weakens it; P2 is polish (at most 2). Every note names a time you looked at and a concrete change: a number, an ease, a cut point, a rect, a word. "Feels slow" is not a note; "t=18–21 s the answer streams for 2.6 s with nothing new → speed source 5.6–18.5 s from 5x to 8x" is.
 > The app's own UI and animations are the product: frame, time, speed or cut them, never ask to redesign them.
+> In a vertical video, empty page or background over a quarter of the frame is a P1.
 > Then list up to 3 things that work and must stay. No scores. Return only the notes and the keep-list.
 
 ## After the critics

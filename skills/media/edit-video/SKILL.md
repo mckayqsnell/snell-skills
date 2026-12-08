@@ -12,7 +12,7 @@ You turn hours of footage into a video worth watching: you transcribe it, propos
 - **The originals are never changed, moved or uploaded.** Everything this skill writes goes in the work folder. Transcription runs on this machine.
 - **No browser, no Playwright.** ffmpeg does the cutting; a local model does the words.
 - **Long jobs survive.** Each long step saves its progress as it goes. If the laptop closes or something crashes, run the same command again: it carries on where it stopped. Run the long ones (steps 4 and 7) in the background and pass on the progress lines.
-- **The scripts are a head start, not a contract.** If one breaks (a tool version that renamed something), copy the whole `scripts/` folder to `<work>/scripts/` (they import each other), fix it there and run that copy; never edit the skill's own files. Tell the user what you changed.
+- **The scripts are a head start, not a contract.** If one breaks (a tool version that renamed something), copy the whole `scripts/` folder to `<work>/scripts/` (they import each other), fix it there and run that copy; never edit the skill's own files. Tell the user what you changed. Never skip a step or swap in a tool of your own: the steps are where she says yes.
 
 ## Before any tool call: the plan
 
@@ -24,9 +24,21 @@ Your first reply starts with this block, before any command. Where an answer is 
 > 2. Length and what comes out (one video, chapters, clips).
 > 3. Frame rate, and about how long the job takes ([`references/timing.md`](references/timing.md)).
 
-**Write it even if she said yes to everything.** That yes only means you don't wait for a reply. Never claim a plan you did not show. Update it after the interview if her answers changed it.
+**Send it as your reply, then end your turn, even if she said yes up front.** Thinking does not count, and a plan only in `PLAN.md` does not count. If she said yes before, her next message means go. Answers to questions are not a yes to the plan. Never claim a plan you did not show. Update it after the interview if her answers changed it.
 
-Then save it to `PLAN.md` in the folder you run from, with your file tool (Windows: `[IO.File]::WriteAllText`, `os/windows.md`). `check-setup.mjs` refuses to run without `--plan PLAN.md` (exit 4), and `preflight.mjs --plan PLAN.md` copies it into the work folder. Only when there is truly no plan to show, use `--no-plan "<why>"` and tell her why.
+After her answer, save it to `PLAN.md` in the folder you run from, with your file tool (Windows: `[IO.File]::WriteAllText`, `os/windows.md`). `check-setup.mjs` refuses to run without `--plan PLAN.md` (exit 4), and `preflight.mjs --plan PLAN.md` copies it into the work folder. Only when there is truly no plan to show, use `--no-plan "<why>"` and tell her why.
+
+## Stops an early yes never skips
+
+A user who answers everything up front ("yes to everything") still gets every stop. Each of these replies ends your turn, and only her next message lets you go on:
+
+1. The plan.
+2. Each install or download note.
+3. The edit list, which you paste word for word (step 6).
+
+An early yes lets you keep each stop short. It never lets you skip one, or run the next step in the same turn. A yes given before she saw the facts is not a yes to them: she may not like the size, the source or the cuts. Ending your turn does not end the job: she answers, and you go on with nothing lost. So stop, even in a run where no one seems to be watching.
+
+**If a download fails or is blocked, stop and tell her.** Never try it another way, such as `curl` by its full path or a script you write.
 
 ## 1. Interview first
 
@@ -46,7 +58,7 @@ First `node --version`: the scripts need Node, and Claude Code doesn't, so a fre
 Install only what is missing, the way `tools/install.md` says:
 
 - **Use every `ok` tool as it is**, with no ask. Offer an `update` line once, with the plan.
-- **Before the first install or download, paste each `note:` the check printed in the chat and wait for a clear yes**, even if she said yes earlier. Send the note and end your turn. Never say you gave a note you did not. After the yes, run its fix: every install goes through `scripts/install.mjs` ([`tools/tools.md`](tools/tools.md) lists every tool). A `sudo` or admin line is for her to run.
+- **Before the first install or download, paste each `note:` the check printed in the chat and wait for a clear yes**, even if she said yes earlier. Send the note and end your turn. If a download fails or is blocked, stop and tell her. Never say you gave a note you did not. After the yes, run its fix: every install goes through `scripts/install.mjs` ([`tools/tools.md`](tools/tools.md) lists every tool). A `sudo` or admin line is for her to run.
 - **Never download with `curl` or by hand:** every download goes through a skill script.
 
 - **ffmpeg** cuts and joins the video (a few hundred MB).
@@ -64,7 +76,7 @@ Install only what is missing, the way `tools/install.md` says:
 
 ## 4. Sound first, then the words
 
-`node "<skill>/scripts/words.mjs" --work "<work>"`. It pulls the sound out of every file, then transcribes it in 10-minute pieces with a few seconds of overlap, saving each piece as it finishes. After the first piece it prints how long the rest will take: tell her, and suggest keeping the laptop plugged in. If it stops, run it again. If a speech model would download first, it stops (exit 3) and says the size: ask her, then add `--yes-download`. If it warns that the word times are coarse, offer Parakeet (`tools/transcribe.md`).
+`node "<skill>/scripts/words.mjs" --work "<work>"`. It pulls the sound out of every file, then transcribes it in 10-minute pieces with a few seconds of overlap, saving each piece as it finishes. Use no other speech tool, even one already installed. After the first piece it prints how long the rest will take: tell her, and suggest keeping the laptop plugged in. If it stops, run it again. If a speech model would download first, it stops (exit 3) and says the size: ask her, then add `--yes-download`. If it warns that the word times are coarse, offer Parakeet (`tools/transcribe.md`).
 
 ## 5. Read it and outline it
 

@@ -189,6 +189,7 @@ if (mode === 'rules') {
     { text: 'paste each `note:`', why: 'the user sees what, who, license, size and the command before any install' },
     { text: 'wait for a clear yes', why: 'nothing is installed or downloaded without a yes' },
     { text: 'scripts/install.mjs', why: 'installs go through install.mjs, which refuses without --agreed' },
+    { text: '## Stops an early yes never skips', why: 'an early yes made an agent run the install note, the download and the edit in one turn' },
   ];
   const has = (f, rel) => fs.existsSync(path.join(ROOT, path.dirname(f), rel));
   for (const f of skillFiles.filter((f) => has(f, 'tools/install.md') && has(f, 'scripts/install.mjs')))

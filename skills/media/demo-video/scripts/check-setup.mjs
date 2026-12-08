@@ -75,11 +75,11 @@ export function installNote(name, fix, { later = false, m = detectOs() } = {}) {
   const id = toolId(name);
   if (!id || !fix) return null;
   const f = String(fix);
-  let cmd;
-  if (/install\.mjs" [\w-]+ --agreed/.test(f)) cmd = commandText(installFor(id, m.os), { version: hfVersion() });
+  let cmd; let person = false;
+  if (/install\.mjs" [\w-]+ --agreed/.test(f)) { const e = installFor(id, m.os); cmd = commandText(e, { version: hfVersion() }); person = Boolean(e?.machine); }
   // only a real command can be asked about; a hint like "install the current Node LTS" is not one
   else if (/^(?:sudo |winget |& "|brew |npm |npx |playwright-cli |"|apt|dnf|pacman|zypper|apk )/.test(f)) cmd = f.split(/\s{3,}/)[0].trim(); // a fix line puts its hints after 3 or more spaces
-  return cmd ? noteFor(id, cmd, { later }) : null;
+  return cmd ? noteFor(id, cmd, { later, person }) : null;
 }
 
 async function checkBrowser() {

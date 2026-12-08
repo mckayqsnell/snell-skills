@@ -41,6 +41,7 @@ The skills' scripts are Node scripts, and Claude Code doesn't need Node, so some
 
 - **Needs a password or admin** (`sudo`, a Windows admin prompt): give the user the exact line to run themselves ("Run a line yourself" below), and wait. Never type a password for them.
 - **PATH:** on Windows a new tool is not seen by an open terminal. The video skills' scripts find it anyway (`tool-path.mjs`). For anything else, open a new terminal, or restart Claude Code (the conversation is kept).
+- **Blocked or failed?** Stop and tell the user what happened. Never try it another way, such as `curl` by its full path or a script you write.
 - **Behind a company network,** a download that fails with a certificate or timeout error needs the company's proxy settings: ask the user to get them from IT. Never turn off certificate checks.
 - **A script breaks after an update** (a renamed option, a dropped call): read the error, check the tool's docs for the version installed, and fix the copy the run uses (never the skill's own files). Note the change for the user.
 

@@ -25,7 +25,8 @@ export const parseJson = (text) => JSON.parse(String(text).replace(/^﻿/, ''));
 export function readJson(file, fallback) {
   let buf;
   try { buf = fs.readFileSync(file); } catch (e) {
-    if (fallback !== undefined) return fallback;
+    // only a missing file gets the fallback: a file we may not read (a lock, say) must not look free
+    if (fallback !== undefined && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return fallback;
     throw new Error(`cannot read ${file}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`);
   }
   try { return parseJson(decodeText(buf)); } catch (e) {

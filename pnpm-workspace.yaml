@@ -9,3 +9,10 @@ minimumReleaseAge: 1440
 # which `pnpm run check` needs for `claude plugin validate`.
 allowBuilds:
   "@anthropic-ai/claude-code": true
+
+# katex comes in only through markdownlint-cli2 (markdownlint, then
+# micromark-extension-math, which still asks for ^0.16). Versions before
+# 0.18.2 have GHSA-238p-pmpm-9mq7 (low). A range, not a pin, so later
+# fixes flow in.
+overrides:
+  katex: ">=0.18.2"

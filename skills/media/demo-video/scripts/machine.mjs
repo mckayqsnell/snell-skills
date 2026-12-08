@@ -18,19 +18,23 @@ const run = (cmd, args, timeout = 20000) => {
   try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }); } catch { return null; }
 };
 
-// Pure: the frame rate to suggest. sourceFps (edit-video): keep the footage's own rate, unless it is above 30 and
-// the machine is weak.
+// Pure: the frame rate to suggest. sourceFps (edit-video): keep the footage's own rate, at most 60, unless it is
+// above 30 and the machine is weak.
 export function recommendFps({ cores, ramGb, sourceFps } = {}) {
   const strong = cores >= STRONG.cores && ramGb >= STRONG.ramGb;
   const why = strong ? `${cores} cores and ${ramGb} GB RAM is a strong machine` : `${cores} cores and ${ramGb} GB RAM is a light machine for rendering`;
   if (sourceFps) {
-    if (sourceFps <= 30 || strong) return { fps: Math.round(sourceFps), strong, why: `${why}; keep the footage's own ${Math.round(sourceFps)} fps` };
-    return { fps: 30, strong, why: `${why}; the footage is ${Math.round(sourceFps)} fps, and 30 fps renders about twice as fast here` };
+    const src = Math.round(sourceFps);
+    if (src > 60 && strong) return { fps: 60, strong, why: `${why}; the footage is ${src} fps, and edit-video keeps at most 60 fps` };
+    if (sourceFps <= 30 || strong) return { fps: src, strong, why: `${why}; keep the footage's own ${src} fps` };
+    return { fps: 30, strong, why: `${why}; the footage is ${src} fps, and 30 fps renders about twice as fast here` };
   }
   return { fps: strong ? 60 : 30, strong, why };
 }
 
-const HW = { darwin: ['h264_videotoolbox'], win32: ['h264_nvenc', 'h264_qsv', 'h264_amf'], linux: ['h264_nvenc', 'h264_qsv', 'h264_vaapi'] };
+// VAAPI (Linux) is left out: it needs a device and frames uploaded to it, so this plain probe always failed, and the
+// render does not use it.
+const HW = { darwin: ['h264_videotoolbox'], win32: ['h264_nvenc', 'h264_qsv', 'h264_amf'], linux: ['h264_nvenc', 'h264_qsv'] };
 
 // Hardware H.264 encoders ffmpeg lists, and whether a tiny test encode works with each.
 export function hardwareEncoders(platform = process.platform) {

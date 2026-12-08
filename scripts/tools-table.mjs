@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isMain } from "./lib/is-main.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TOOLS_FILE = path.join(ROOT, "shared/media/scripts/tools.mjs");
@@ -61,4 +62,4 @@ async function main() {
   console.log("tools-table: wrote shared/media/tools/tools.md (now run pnpm run shared)");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) await main();
+if (isMain(import.meta.url)) await main();

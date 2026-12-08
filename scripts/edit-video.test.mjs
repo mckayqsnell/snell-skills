@@ -158,6 +158,8 @@ test('cues: long speech splits into short two-line cues', () => {
     assert.ok(q.end - q.start <= 6.5);
   }
   assert.equal(wrap('short'), 'short');
+  const url = 'https://example.com/a/very/long/path/that/goes/past/one/line';
+  assert.equal(wrap(url), url, 'one long word stays as it is');
 });
 
 test('chapters: the first starts at 0:00, each runs to the next, and the outputs agree', () => {

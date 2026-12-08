@@ -10,10 +10,13 @@ import { args, workDir } from './media.mjs';
 import { parseSrt, fitCues, shiftCues } from './timeline.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-// One .caption clip per cue, its lines joined by <br>, with nowrap so the page keeps those lines.
+// One .caption clip per cue, its lines joined by <br>, with nowrap so the page keeps those lines. A clip lasts at
+// least 0.4 s, but never runs into the next one, so two captions never show at once.
 export function captionHtml(list, { track = 1, chars = 42, lines = 2 } = {}) {
-  return fitCues(list, { chars, lines }).map((c, i) => {
-    const dur = Math.max(0.4, c.end - c.start);
+  const cues = fitCues(list, { chars, lines });
+  return cues.map((c, i) => {
+    const room = cues[i + 1] ? cues[i + 1].start - c.start : Infinity;
+    const dur = Math.max(Math.min(0.4, room), c.end - c.start);
     return `<div id="cap-${i + 1}" class="clip caption" style="white-space: nowrap" data-start="${c.start.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="${track}">${c.text.split('\n').map(esc).join('<br>')}</div>`;
   }).join('\n');
 }

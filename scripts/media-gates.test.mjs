@@ -155,6 +155,11 @@ test("install notes: what, who, license, size and the exact command, ready to pa
     installNote("speech model", checks[2].fix, { m: { os: "windows" } }),
     /Parakeet[\s\S]*NVIDIA[\s\S]*640 MB[\s\S]*hyperframes@0\.10\.11 models install parakeet/,
   );
+  // a machine-wide install (the Windows Node line needs admin) is the user's to run, not "I will run"
+  const node = installNote("node", 'node "x/scripts/install.mjs" node --agreed', { m: { os: "windows" } });
+  assert.match(node, /Please run this yourself[\s\S]*admin rights[\s\S]*Tell me when it is done\.$/);
+  assert.ok(!node.includes("I will run"));
+  assert.match(installPlan("git", { m: { os: "windows" } }).note, /Please run this yourself/);
 });
 
 test("install.mjs: the note first, a run only for user installs, machine-wide lines go to the user", () => {
@@ -357,6 +362,10 @@ test("readJson: plain UTF-8, a BOM, UTF-16 LE and BE all read; a bad file is nam
     );
     assert.throws(() => readJson(path.join(tmp, "gone.json")), /gone\.json: no such file/);
     assert.deepEqual(readJson(bad, {}), {});
+    // only a missing file gets the fallback: one that cannot be read (here a folder) must not look free
+    assert.deepEqual(readJson(path.join(tmp, "gone.json"), { free: true }), { free: true });
+    assert.deepEqual(readJson(path.join(bad, "below.json"), { free: true }), { free: true }, "ENOTDIR");
+    assert.throws(() => readJson(tmp, { free: true }), /cannot read/);
     const out = path.join(tmp, "out", "w.json");
     writeJson(out, { a: 1 });
     const bytes = fs.readFileSync(out);
@@ -529,6 +538,17 @@ test("captions: at most 2 lines of 42 characters, in the .srt cues and in the Hy
   assert.equal(inner.length, 2);
   for (const line of inner) assert.ok(line.replace(/&#?\w+;/g, "x").length <= 42, line);
   assert.match(captionHtml([{ start: 0, end: 1, text: "Tom & <Jerry>" }]), />Tom &amp; &lt;Jerry&gt;</);
+  // a short cue split in two: each clip ends by the next one's start, so two captions never show at once
+  const short = [
+    ...captionHtml([
+      { start: 5, end: 5.5, text: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen" },
+    ]).matchAll(/data-start="([\d.]+)" data-duration="([\d.]+)"/g),
+  ].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(short.length > 1, "split into more than one clip");
+  for (let i = 1; i < short.length; i++) assert.ok(short[i - 1][0] + short[i - 1][1] <= short[i][0] + 1e-9, `clip ${i} runs into clip ${i + 1}`);
+  // one word longer than a line (a URL) stays as it is, and never throws
+  const url = "https://example.com/a/very/long/path/that/goes/past/one/line";
+  assert.equal(fitCues([{ start: 0, end: 2, text: url }])[0].text, url);
 });
 
 test("check-setup: it runs only with a plan file, and prints the plan back", () => {
@@ -999,4 +1019,6 @@ test("recommendFps: edit-video keeps the footage's frame rate, unless it is 60 o
   assert.equal(recommendFps({ cores: 14, ramGb: 48, sourceFps: 60 }).fps, 60);
   assert.equal(recommendFps({ cores: 2, ramGb: 16, sourceFps: 25 }).fps, 25);
   assert.equal(recommendFps({ cores: 2, ramGb: 16, sourceFps: 60 }).fps, 30);
+  assert.equal(recommendFps({ cores: 14, ramGb: 48, sourceFps: 120 }).fps, 60, "at most 60");
+  assert.match(recommendFps({ cores: 14, ramGb: 48, sourceFps: 120 }).why, /at most 60/);
 });

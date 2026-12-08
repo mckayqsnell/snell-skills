@@ -95,8 +95,7 @@ export function uncut(pieces, tol = 0.05) {
 export function resolvePlan(work, file = 'edit/edl.json', { snapEdges = true } = {}) {
   const planFile = path.resolve(work, file);
   const plan = readJson(planFile);
-  // what the user approves is tied to this exact edit list: editlist.mjs list writes it into plan.md, render.mjs checks it
-  const edlHash = crypto.createHash('sha1').update(fs.readFileSync(planFile)).digest('hex').slice(0, 12);
+  const edlBytes = fs.readFileSync(planFile);
   const m = loadManifest(work);
   if (!Array.isArray(plan.keep) || !plan.keep.length) throw new Error(`${file} has no "keep" pieces`);
   const words = {}; const quiet = {};
@@ -139,6 +138,11 @@ export function resolvePlan(work, file = 'edit/edl.json', { snapEdges = true } =
   const { segments, end } = layout(pieces, shape.fps, lead);
   const total = end + (cards.end ? cards.seconds : 0);
   const used = m.sources.filter((s) => !s.error);
+  // What the user approves is tied to this exact edit: the edit list and the cuts made from it (the manifest, word
+  // times and sound move the cut points). editlist.mjs list writes it into plan.md, approve into approved.txt, and
+  // render.mjs works it out again and checks both, so a preflight or words run after the yes needs a new yes.
+  const resolved = JSON.stringify({ segments: segments.map((g) => [g.src, +g.from.toFixed(3), +g.to.toFixed(3), +g.at.toFixed(3)]), shape, total: +total.toFixed(3) });
+  const edlHash = crypto.createHash('sha1').update(edlBytes).update('\0').update(resolved).digest('hex').slice(0, 12);
   return {
     plan, planFile, edlHash, manifest: m, work, segments, end, total, lead, shape, cards, words, notes: [...notes, ...cards.notes],
     cut: gaps(pieces, used, (plan.cuts || []).map((c) => ({ ...c, from: parseTime(c.from), to: parseTime(c.to) }))),
