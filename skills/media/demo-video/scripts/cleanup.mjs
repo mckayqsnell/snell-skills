@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readJson } from './read-json.mjs';
 
 const SAFE_SESSION = /^[\w.-]+$/;
 
@@ -22,7 +23,7 @@ if (!fs.existsSync(path.join(ROOT, 'demo-video.json'))) {
   console.error(`refusing to clean ${ROOT}: no demo-video.json, so it isn't a demo workspace`); process.exit(1);
 }
 const LIST = path.join(ROOT, '.demo-run.json');
-const read = () => (fs.existsSync(LIST) ? JSON.parse(fs.readFileSync(LIST, 'utf8')) : { sessions: [], scratch: [] });
+const read = () => ({ sessions: [], scratch: [], ...(fs.existsSync(LIST) ? readJson(LIST) : {}) });
 const [flag, value] = process.argv.slice(2);
 
 if (flag === '--add-session' || flag === '--add-scratch') {

@@ -4,7 +4,7 @@ SKILL.md step 7 sends you here when a card, the subtitles, the encoder or the re
 
 ## What `render.mjs` does
 
-It renders only the list she approved: if `edl.json` changed after the last `editlist.mjs list`, it stops and asks for a new list. It never writes over a source file.
+It renders only the list she approved. It stops if `edl.json` changed after the last `editlist.mjs list`, or if `editlist.mjs approve` has not run since. It never writes over a source file.
 
 1. **The encoder.** It encodes 1 s of test picture with each candidate and uses the first that works: on Windows NVIDIA (`h264_nvenc`), Intel Quick Sync (`h264_qsv`) and AMD (`h264_amf`); on macOS VideoToolbox; on Linux NVIDIA and Quick Sync; then `libx264` everywhere. A hardware encoder is several times faster on a laptop and keeps it cooler. To force one: `--encoder libx264` (or `EDIT_VIDEO_ENCODER`).
 2. **The pieces.** Each kept piece is encoded once, straight from the original at its exact times: fitted to one size and frame rate (variable frame rates become constant here), with a 30 ms fade in and out of the sound at every cut, and burned-in subtitles when asked. Each piece lasts a whole number of frames, so sound and picture never drift apart over hours. Pieces wait in `<work>/tmp/render/`, named by their settings: a second run reuses every piece that did not change.
@@ -12,12 +12,19 @@ It renders only the list she approved: if `edl.json` changed after the last `edi
 4. **The outputs**, in `<work>/out/`: `<name>.mp4`, `<name>.srt` (the words at their new times), `<name>-chapters.txt` (YouTube's format: paste it into the description) and `clips/<nn>-<title>.mp4` with its own `.srt`. Clips reuse the encoded pieces, so they cost seconds.
 5. **The check.** It reads the video back and prints its length, size, picture, encoder, chapters and notes. A length more than 0.5 s off the plan is a note: look at the joins.
 
+**Chapters and subtitles only** (one file, every frame kept, no cards, nothing burned in, no clips, the same size and frame rate): it copies the picture and sound as they are, adds the chapters and writes the `.srt`, with no encoding. It takes seconds, and the loudness stays as recorded. `--encode` encodes it anyway (to even the loudness).
+
 Space: the pieces and the outputs take about 3 times the final video. `--clean` deletes `tmp/render/` at the end; leave it until she is happy, so changes render fast.
 
 ## Subtitles
 
 - `.srt` beside the video always works: VLC, the Windows and Mac players, YouTube and most course platforms load it.
-- **Burned in** needs an ffmpeg with libass (`ffmpeg -hide_banner -filters` lists `subtitles`). Windows builds from gyan.dev and Linux packages have it; Homebrew's ffmpeg does not. Without it the render says so and ships the `.srt`; tell her.
+- **Burned in:** first check this ffmpeg: `ffmpeg -hide_banner -filters | grep subtitles` (PowerShell: `| Select-String subtitles`).
+  1. **Listed** (gyan.dev builds on Windows, Linux packages): `"subtitles": "burn"` and `render.mjs` does it. Nothing else to do.
+  2. **Not listed** (Homebrew's ffmpeg on a Mac): `render.mjs` ships the `.srt` and says so. To burn them in anyway, use HyperFrames, if it is installed or she says yes to it ([`../tools/hyperframes.md`](../tools/hyperframes.md)). Start the project with `node "<skill>/scripts/hf-init.mjs" "<work>/captions"`. Make one composition at the video's size and fps, with `out/<name>.mp4` as its video. For the captions, run `node "<skill>/scripts/captions.mjs" --work "<work>"`: it writes `<work>/tmp/captions.html` from `out/<name>.srt`, one `.caption` clip per cue, at most 2 lines of 42 characters. Paste those clips in as they are; never join the lines or build the cues again from the words. Render it with `--video-bitrate 8M` to `<work>/tmp/captioned.mp4`, then run `node "<skill>/scripts/render.mjs" --work "<work>" --captioned tmp/captioned.mp4`. It puts back the sound and chapters of `out/<name>.mp4` and writes `out/<name>-captioned.mp4`.
+     - **The size.** HyperFrames renders near-lossless, so 4 minutes come out at 200–270 MB. If the picture is more than 1.5 times the lower of the footage's rate and `out/<name>.mp4`'s, `--captioned` encodes it again at that rate at most, with libx264 CRF 20 (or the hardware encoder): about 50 MB for 4 minutes. Never ship the raw HyperFrames file. If she asks to keep it as rendered, add `--keep-size`.
+  3. **Neither:** ship the `.srt` and tell her in one line why.
+- Every cue keeps to at most 2 lines of 42 characters, in the `.srt` and in the caption clips.
 - The words come from the transcript. Before burning them in, read the `.srt` for misheard names and terms, and fix the words in `words/<id>.json` (keep the times), then list and render again.
 
 ## Cards

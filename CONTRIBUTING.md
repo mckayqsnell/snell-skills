@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need Node.js 24 or newer and pnpm. shellcheck and ffmpeg are optional
+You need Node.js 24 or newer and pnpm. shellcheck, ffmpeg and pwsh are optional
 locally: without them `pnpm run check` skips those steps with a warning, and
 CI still runs them.
 
@@ -26,7 +26,15 @@ bash scripts/check.sh --only frontmatter,links
 bash scripts/check.sh --list
 ```
 
-See [scripts/check.sh](scripts/check.sh) for what each step checks.
+See [scripts/check.sh](scripts/check.sh) for what each step checks. In a pull
+request, a skill-docs, links, frontmatter, skill-rules or encoding problem is
+also marked on its file and line.
+
+If the tools table or a shared copy is out of date, mend both with:
+
+```bash
+pnpm run fix
+```
 
 ## Adding a skill
 
@@ -85,6 +93,10 @@ with a `Synced from shared/...` line.
    ```
 
 3. Commit `shared/` and the updated copies together.
+
+The tools table in `shared/media/tools/tools.md` is made from
+`shared/media/scripts/tools.mjs` (the data `install.mjs` uses). Edit the data,
+then run `pnpm run fix`: it rewrites the table, then runs the sync.
 
 To give a skill a group's files, add the skill to that group in
 `shared/sync.config.json`. A new shared file must start with the marker line

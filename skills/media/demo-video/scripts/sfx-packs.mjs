@@ -2,12 +2,15 @@
 // use, no credit needed). HyperFrames' own sounds stay the default; this only runs when the user said yes.
 // Run from the video workspace:
 //   node recorder/sfx-packs.mjs list               the packs and their cues, from the latest commit (downloads no sound)
-//   node recorder/sfx-packs.mjs get soft[,glass]   the latest version of those packs into assets/sfx/uisfx/<pack>/
-//   node recorder/sfx-packs.mjs listen [cues]      a page to hear every pack before picking one: a few cues each
+//   node recorder/sfx-packs.mjs get soft[,glass] --yes-download
+//                                                  the latest version of those packs into assets/sfx/uisfx/<pack>/
+//   node recorder/sfx-packs.mjs listen [cues] --yes-download
+//                                                  a page to hear every pack before picking one: a few cues each
 //                                                  (press,typing,success,error), about 300 KB, in sfx-listen/
 // Safe by design: one fixed repo, one listing call to the GitHub API, then plain file downloads from that same commit.
 // Only .mp3 files under packages/uisfx/sounds/<pack>/ with plain names, each under 512 KB and checked to be MP3.
-// Nothing downloaded is ever run. A file that is already there with the same content is not downloaded again.
+// get and listen download only with --yes-download (the agent adds it after the user said yes); without it they say
+// what would download and exit with code 3. Nothing downloaded is ever run. A file that is already there with the same content is not downloaded again.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -112,7 +115,12 @@ label{display:grid;gap:2px;color:var(--soft);font-size:.9rem}audio{width:100%}</
 // Real paths on both sides: a drive letter's case, a junction or a subst drive must not make the script do nothing.
 const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
-  const [cmd, arg] = process.argv.slice(2);
+  const [cmd, arg] = process.argv.slice(2).filter((a) => a !== '--yes-download');
+  if ((cmd === 'get' || cmd === 'listen') && !process.argv.includes('--yes-download')) {
+    const what = cmd === 'get' ? `the uisfx pack${arg?.includes(',') ? 's' : ''} ${arg || '(none named)'} (MP3 files, each under 512 KB)` : 'a few cues from every uisfx pack (about 300 KB)';
+    console.error(`sfx-packs: this downloads ${what} from github.com/${REPO}. Ask the user first; after a yes, run it again with --yes-download.`);
+    process.exit(3);
+  }
   try {
     if (cmd === 'list') {
       const { sha, packs } = await listing();

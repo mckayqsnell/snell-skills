@@ -1,7 +1,7 @@
 <!-- Synced from shared/media/tools/ffmpeg.md by pnpm run shared: edit it there. -->
 # ffmpeg
 
-Makes, cuts and measures video and audio files. `ffprobe` comes with it. Install it with the line `check-setup.mjs` prints for this OS (`../os/<os>.md`); ask first (`install.md`).
+Makes, cuts and measures video and audio files. `ffprobe` comes with it. Install it with the line `check-setup.mjs` prints for this OS (`../os/<os>.md`, and the table in `tools.md`); ask first (`install.md`).
 
 ## What the scripts need
 

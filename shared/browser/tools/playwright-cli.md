@@ -5,6 +5,10 @@ Drives a real browser from the shell: `open`, `snapshot` (the page as an accessi
 
 **Install** (ask first, latest version: `install.md`): `npm install -g @playwright/cli@latest`, then a browser if none starts: `playwright-cli install-browser chromium`. Not on PATH: try `npx --no-install playwright cli`. Docs: context7 `/microsoft/playwright`, or `https://playwright.dev/docs/release-notes`.
 
+- A browser download goes in as the user, never as admin or with `sudo`.
+- Windows PowerShell with scripts turned off says "running scripts is disabled": run `playwright-cli.cmd` instead.
+- **No Chrome?** The video skills' scripts try Chrome first, then Edge (always there on Windows), then Playwright's Chromium. `playwright-cli open` does not: it wants Chrome, and with no Chrome (Windows Server, some work laptops) it fails with "Chromium distribution 'chrome' is not found". When `check-setup.mjs` says the browser is `msedge`, pass `--browser=msedge` to every `open`.
+
 ## Headless, always
 
 `playwright-cli open` is headless by default: keep it that way. Never pass `--headed`, never run `playwright-cli show`, `npx playwright show-trace` or `show-report`, and run a project's suite without `--headed`, `--ui` or a plain `--debug`. Each opens a window that takes the user's focus and mouse. Only the user saying "let me watch" changes this. With a terminal, never drive a page with the Playwright MCP (its stock setup opens a visible Chrome), a browser pane, a Chrome extension or a computer-use tool. The one exception is the few-second sign-in copy in `chrome-signin.md`, after you tell the user.

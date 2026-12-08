@@ -16,6 +16,21 @@
 //   node scripts/check-skills.mjs docs
 //     Every skill folder is named in README.md, in plugin.json's description
 //     and in marketplace.json's plugin description, so the lists can't drift.
+//
+//   node scripts/check-skills.mjs rules
+//     The skill rules, in shared/ and in skill files that are not synced copies:
+//     a skill with tools/install.md and scripts/install.mjs keeps the plan gate and
+//     the install gate in its SKILL.md; HyperFrames runs only through hf.mjs or
+//     install.mjs (one version per job, telemetry off); a media script reads JSON
+//     through readJson (a BOM or UTF-16 from Windows breaks JSON.parse); and no
+//     Markdown tells Windows PowerShell 5.1 to write a file with `>` or
+//     Out-File -Encoding utf8.
+//
+//   node scripts/check-skills.mjs encoding
+//     No .json starts with a BOM, and a .ps1 with non-ASCII text has one.
+//
+// In GitHub Actions each problem is also an ::error annotation on its file and line,
+// so it shows on the pull request.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -24,8 +39,9 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DESCRIPTION_MAX = 1536;
 
 const mode = process.argv[2];
-if (!['frontmatter', 'links', 'docs'].includes(mode)) {
-  console.error('usage: node scripts/check-skills.mjs <frontmatter|links|docs>');
+const MODES = ['frontmatter', 'links', 'docs', 'rules', 'encoding'];
+if (!MODES.includes(mode)) {
+  console.error(`usage: node scripts/check-skills.mjs <${MODES.join('|')}>`);
   process.exit(2);
 }
 
@@ -37,13 +53,25 @@ if (skillFiles.length === 0) {
 }
 
 const problems = [];
+const where = [];
 const seen = new Set();
 // One message per file, line and path, even when a line names it twice.
 const fail = (file, line, msg, key = msg) => {
   if (seen.has(`${file}:${line}:${key}`)) return;
   seen.add(`${file}:${line}:${key}`);
   problems.push(`${file}${line ? `:${line}` : ''}: ${msg}`);
+  where.push({ file, line, msg });
 };
+// GitHub's workflow commands: escape % and line breaks, and also : and , in the file name.
+const ghEscape = (s, prop = false) => {
+  const t = String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  return prop ? t.replace(/:/g, '%3A').replace(/,/g, '%2C') : t;
+};
+// Tracked files, plus new files git doesn't ignore, that are still on disk.
+const listFiles = (...patterns) =>
+  execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...patterns], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f)));
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 if (mode === 'frontmatter') {
   const { parse } = await import('yaml');
@@ -124,7 +152,6 @@ if (mode === 'links') {
 }
 
 if (mode === 'docs') {
-  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const plugin = JSON.parse(read('.claude-plugin/plugin.json'));
   const market = JSON.parse(read('.claude-plugin/marketplace.json'));
   const places = [
@@ -143,8 +170,91 @@ if (mode === 'docs') {
   }
 }
 
+if (mode === 'rules') {
+  // A synced copy names its source on line 1 (or line 2, after #!). Its problems are counted at the source.
+  const sourceOf = (f) => {
+    const [l1 = '', l2 = ''] = read(f).split(/\r?\n/, 2);
+    const m = /Synced from (shared\/\S+)/.exec(l1) ?? (l1.startsWith('#!') ? /Synced from (shared\/\S+)/.exec(l2) : null);
+    return m ? m[1] : null;
+  };
+  const src = listFiles('shared/*', 'skills/*')
+    .filter((f) => /\.(md|mjs|js|cjs|sh|ps1|py)$/.test(f) && !/^skills\/[^/]+\/[^/]+\/kit\//.test(f))
+    .filter((f) => { const s = sourceOf(f); return !s || s === f; });
+  const lines = new Map(src.map((f) => [f, read(f).split(/\r?\n/)]));
+
+  // 1. Gates: a skill that installs tools keeps the plan gate and the install gate in its SKILL.md.
+  const GATES = [
+    { text: '--plan', why: 'check-setup.mjs refuses to run without the plan the user said yes to' },
+    { text: '--no-plan', why: 'the only way past the plan gate, and the agent must say why' },
+    { text: 'paste each `note:`', why: 'the user sees what, who, license, size and the command before any install' },
+    { text: 'wait for a clear yes', why: 'nothing is installed or downloaded without a yes' },
+    { text: 'scripts/install.mjs', why: 'installs go through install.mjs, which refuses without --agreed' },
+  ];
+  const has = (f, rel) => fs.existsSync(path.join(ROOT, path.dirname(f), rel));
+  for (const f of skillFiles.filter((f) => has(f, 'tools/install.md') && has(f, 'scripts/install.mjs')))
+    for (const g of GATES) if (!read(f).includes(g.text)) fail(f, 0, `installs tools, so it must say "${g.text}" (why: ${g.why})`);
+
+  // 2. HyperFrames only through the helpers: they pin one version per job and turn telemetry off.
+  const HF = /npx\s+(?:--yes\s+|--no\s+|-y\s+)?(?:--\s+)?hyperframes(?:@[\w.-]+)?(?:\s+(\S+)(?:\s+(\S+))?)?/g;
+  const HF_ARGS = /["'`]npx(?:\.cmd)?["'`]\s*,\s*\[?\s*(?:["'`][^"'`]*["'`]\s*,\s*)*?["'`]hyperframes/g;
+  const HELPERS = new Set(['hf.mjs', 'install.mjs', 'tools.mjs', 'transcribe.mjs']);
+  for (const f of src) {
+    if (HELPERS.has(path.basename(f))) continue;
+    const md = f.endsWith('.md');
+    lines.get(f).forEach((l, i) => {
+      for (const m of l.matchAll(HF)) {
+        const installs = m[1] === '--version' || (m[1] === 'models' && m[2] === 'install');
+        const use = installs ? 'node "<skill>/scripts/install.mjs" ...' : 'node "<skill>/scripts/hf.mjs" ...';
+        fail(f, i + 1, `calls HyperFrames straight (${m[0].trim().slice(0, 40)}). Use ${use} instead${md ? '' : ' (or import it)'}.`);
+      }
+      if (!md) for (const m of l.matchAll(HF_ARGS)) fail(f, i + 1, `starts HyperFrames with npx (${m[0].slice(0, 40)}). Call it through hf.mjs instead.`);
+    });
+  }
+
+  // 3. A media script reads JSON through readJson: Windows tools write a BOM or UTF-16 that JSON.parse refuses.
+  const RAW_JSON = /JSON\.parse\(\s*(?:await\s+)?(?:[\w.]+\.)?(?:readFileSync|readFile)\(/;
+  for (const f of src.filter((f) => /^(shared|skills)\/media\//.test(f) && /\.(mjs|js|cjs)$/.test(f) && path.basename(f) !== 'read-json.mjs'))
+    lines.get(f).forEach((l, i) => {
+      if (RAW_JSON.test(l)) fail(f, i + 1, 'reads JSON with JSON.parse(readFileSync(...)). Use readJson from ./read-json.mjs: it handles a BOM and UTF-16.');
+    });
+
+  // 4. Windows PowerShell 5.1: `>` writes UTF-16 and Out-File -Encoding utf8 adds a BOM. A line that gives the
+  //    WriteAllText way is the right advice, even when it names the wrong ways to warn about them. `>` counts
+  //    only in a powershell block; a bash block may use it.
+  const OUT_FILE = /Out-File\b[^`\n]*?-Encoding\s+utf8\b/;
+  const REDIRECT = /\s>\s*["']?[\w./\\<>$-]+\.json\b/;
+  for (const f of src.filter((f) => f.endsWith('.md'))) {
+    let fence = null;
+    lines.get(f).forEach((l, i) => {
+      const m = /^\s*(```+|~~~+)\s*([\w-]*)/.exec(l);
+      if (m) { fence = fence ? null : (m[2] || 'text').toLowerCase(); return; }
+      const ps = ['powershell', 'pwsh', 'ps1'].includes(fence);
+      if ((OUT_FILE.test(l) || (ps && REDIRECT.test(l))) && !/WriteAllText/.test(l))
+        fail(f, i + 1, 'writes a file in a way Windows PowerShell 5.1 breaks (`>` makes UTF-16, Out-File -Encoding utf8 adds a BOM). Give the [IO.File]::WriteAllText way from os/windows.md.');
+    });
+  }
+  if (problems.length === 0) console.log(`  ${src.length} skill and shared files follow the rules`);
+}
+
+if (mode === 'encoding') {
+  let checked = 0;
+  for (const f of listFiles('*.ps1', '*.json')) {
+    const b = fs.readFileSync(path.join(ROOT, f));
+    const bom = b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
+    checked++;
+    if (f.endsWith('.json') && bom) fail(f, 1, 'starts with a BOM; JSON readers choke on it. Save it as UTF-8 without a BOM.');
+    if (f.endsWith('.ps1') && !bom) {
+      const at = b.findIndex((x) => x > 0x7f);
+      if (at >= 0) fail(f, b.subarray(0, at).toString('latin1').split('\n').length, 'has non-ASCII text but no UTF-8 BOM, so Windows PowerShell 5.1 misreads it. Save it with a BOM, or use ASCII only.');
+    }
+  }
+  if (problems.length === 0) console.log(`  ${checked} .ps1 and .json files are saved right`);
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`❌ ${p}`);
+  if (process.env.GITHUB_ACTIONS === 'true')
+    for (const w of where) console.log(`::error file=${ghEscape(w.file, true)}${w.line ? `,line=${w.line}` : ''}::${ghEscape(w.msg)}`);
   process.exit(1);
 }
 console.log(`✅ ${mode}: all ${skillFiles.length} skills pass`);

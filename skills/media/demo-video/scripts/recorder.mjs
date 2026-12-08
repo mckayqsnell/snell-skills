@@ -41,6 +41,9 @@ export async function launch({ width = 1280, height = 720, dpr = 2.5, headless =
   // Certificate errors are ignored only for a local dev server (pass ignoreHTTPSErrors: true for another self-signed host).
   // bypassCSP: pass true only when addStyleTag is blocked by a strict CSP.
   const context = await browser.newContext({ ignoreHTTPSErrors: ignoreHTTPSErrors ?? LOCAL, bypassCSP, viewport: null, colorScheme: theme, storageState });
+  // No red spell-check lines under typed text: spellcheck is off for the whole page (fields inherit it), and type()
+  // turns it off on the focused field too, for fields that set their own.
+  await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.spellcheck = false; }));
   const page = await context.newPage();
   const measure = () => page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
   let inner = await measure();
@@ -217,6 +220,7 @@ export function createRecorder(page, { outDir, engine = 'auto', maxWidth = 3200,
   // long prompts the edit should not have to speed up (key sounds stay in step at 1x).
   async function type(text, { min = 40, max = 95, fast = false } = {}) {
     if (fast) { min = 14; max = 34; }
+    await page.evaluate(() => { document.documentElement.spellcheck = false; if (document.activeElement) document.activeElement.spellcheck = false; }).catch(() => {});
     for (const ch of text) {
       log({ type: 'key', key: ch });
       await page.keyboard.type(ch);

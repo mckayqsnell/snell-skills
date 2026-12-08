@@ -86,7 +86,7 @@ for (const p of chk.pieces.slice(0, 3)) for (const t of [p.from, p.to]) { const 
 const demo = chk.pieces[3];
 if (Math.abs(demo.from - 42) > 0.25 || Math.abs(demo.to - 51) > 0.25) fail(`the silent piece moved to ${demo.from}-${demo.to}, she kept 42-51`);
 const list = node('editlist.mjs', 'list', '--work', work);
-if (!/\| Main idea \|/.test(list) || /setting up the screen/.test(list)) fail(`list should print the summary with its chapters, not the whole list: ${list}`);
+if (!/\| Main idea \|/.test(list) || !/setting up the screen/.test(list) || !/editlist\.mjs approve/.test(list)) fail(`list should print the summary with its chapters, its cuts and the approve line: ${list}`);
 const planMd = fs.readFileSync(path.join(work, 'edit', 'plan.md'), 'utf8');
 if (!/## Main idea/.test(planMd) || !/setting up the screen/.test(planMd)) fail('plan.md is missing a chapter or a reason');
 if (!/## Opening · at 0:00/.test(planMd)) fail('plan.md should put the first chapter at 0:00, as the video does');
@@ -104,6 +104,10 @@ fs.writeFileSync(edl, approved.replace('the wrap-up', 'the wrap-up, changed'));
 const stale = refused('render.mjs', '--work', work);
 if (stale.status === 0 || !/not from this edl\.json/.test(stale.stderr)) fail(`render ran an edit list she had not seen: ${stale.stderr}`);
 fs.writeFileSync(edl, approved);
+// and a listed edit list is refused until she says yes (editlist.mjs approve)
+const unapproved = refused('render.mjs', '--work', work);
+if (unapproved.status === 0 || !/not approved yet/.test(unapproved.stderr)) fail(`render ran an edit list she had not approved: ${unapproved.stderr}`);
+node('editlist.mjs', 'approve', '--work', work);
 const out = JSON.parse(node('render.mjs', '--work', work));
 if (Math.abs(out.seconds - chk.seconds) > 0.2) fail(`the video is ${out.seconds} s, the plan ${chk.seconds} s`);
 if (out.clips[0] && !/01-opening/.test(out.clips[0].file)) fail(`the first clip is ${out.clips[0].file}`);

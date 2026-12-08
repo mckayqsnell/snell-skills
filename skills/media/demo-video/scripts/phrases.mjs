@@ -33,3 +33,11 @@ export function coarseTimes(words) {
   const touching = words.filter((w, k) => k && w.start - words[k - 1].end < 0.01).length;
   return { touching, coarse: words.length > 20 && touching > words.length / 2 };
 }
+
+// The warning for coarse times. Parakeet is only suggested when another engine made them: when Parakeet itself gives
+// touching words, there is nothing better to install.
+export function coarseWarning(engine) {
+  const name = engine || 'this engine';
+  const base = `warning: the word times are coarse (${name} gives most words no gap): cuts will lean on the sound alone.`;
+  return /parakeet/i.test(String(engine || '')) ? base : `${base} Parakeet gives better times (tools/transcribe.md); ask before installing it, then delete the words folder and run this again.`;
+}

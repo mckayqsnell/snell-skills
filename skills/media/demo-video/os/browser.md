@@ -7,7 +7,7 @@
 | playwright | `npm install -g @playwright/cli@latest` (no admin needed). Linux, when npm's global folder needs root: use the app's own Playwright, or `npm config set prefix ~/.npm-global` and add `~/.npm-global/bin` to PATH. |
 | browser, not installed | `playwright-cli install-browser chromium`, as the user, never with sudo: the browser goes in the user's own cache. The scripts try Chrome first, then Edge (always on Windows 10 and 11), then Playwright's Chromium. |
 | browser, missing libraries (Linux) | The fix line from `check-setup.mjs`: Playwright's own `install-deps` as root, for the system libraries only (it uses apt: Ubuntu and Debian). On another distro, install the library it names with that distro's package manager. |
-| hyperframes-browser (Linux on ARM, Full mode only) | Google has no Chrome for Linux on ARM, so HyperFrames can't fetch one. It doesn't block `ready: yes`. For HyperFrames, use Playwright's Chromium: put the `export HYPERFRAMES_BROWSER_PATH=…` line from `check-setup.mjs` in the same command as each `npx hyperframes` call (each command starts a fresh shell). |
+| hyperframes-browser (Linux on ARM, Full mode only) | Google has no Chrome for Linux on ARM, so HyperFrames can't fetch one. It doesn't block `ready: yes`. For HyperFrames, use Playwright's Chromium: put the `export HYPERFRAMES_BROWSER_PATH=…` line from `check-setup.mjs` in the same command as each HyperFrames call (`hf.mjs` or a recorder script) (each command starts a fresh shell). |
 
 ## Good to know
 

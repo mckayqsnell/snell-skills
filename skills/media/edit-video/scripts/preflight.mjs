@@ -1,19 +1,25 @@
 // Step 3: look at every file before any heavy work, and make the work folder.
-//   node <skill>/scripts/preflight.mjs <file or folder> [...] [--work <folder>] [--name <project>] [--copy] [--json]
+//   node <skill>/scripts/preflight.mjs <file or folder> [...] [--work <folder>] [--name <project>] [--copy] [--plan PLAN.md] [--json]
 // For each video: its length, size, picture (codec, size, frame rate, variable frame rate) and whether it has sound.
 // Then the space the job needs against what is free, and a warning for files in OneDrive or another cloud folder
 // (cloud-only placeholders, sync locks). A cloud-only placeholder is not read here (reading it downloads all of it,
 // with no progress): --copy copies the files into <work>/source/ first, with progress, then reads the copies.
 // The originals are never changed, moved or written next to.
 // Writes <work>/manifest.json (run it again any time: done work is kept). The work folder defaults to
-// VideoWork/<name> in the user's home; a folder that is not empty must already hold a manifest.json.
+// VideoWork/<name> in the user's home, named after the video (one file) or the folder (a folder of files); a folder
+// that is not empty must already hold a manifest.json for these same files. A folder that holds another job is
+// refused, with a free name to pass as --name, so two jobs never share one. While it runs it holds <work>/.lock, so
+// a second run on the same folder waits its turn (it is refused). The manifest also pins the HyperFrames version
+// for the whole job (tools/hyperframes.md). It copies the plan (--plan, or PLAN.md in the current folder) to
+// <work>/PLAN.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
-import { args, resolveHome, defaultWorkRoot, saveManifest, loadManifest, probe, freeBytes, gb, isInside, workPath, renameRetry, VIDEO_EXT, mbpsFor, WIN } from './media.mjs';
+import { args, resolveHome, defaultWorkRoot, saveManifest, loadManifest, probe, freeBytes, gb, isInside, workPath, renameRetry, VIDEO_EXT, mbpsFor, WIN, readJson, lockHolder, lockWork, inUse, LOCK } from './media.mjs';
 import { cloudFolder, cloudOnly } from './cloud.mjs';
 import { clock, slug } from './timeline.mjs';
+import { pinHyperframes } from './transcribe.mjs';
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
@@ -49,27 +55,70 @@ async function copyWithProgress(from, to, label) {
 // Some file systems keep times to 2 s.
 export const sameCopy = (a, b) => a.size === b.size && Math.abs(a.mtimeMs - b.mtimeMs) < 2000;
 
-// The work folder to use: an empty or new folder, or one with a manifest.json (this job's, from an earlier run).
-// Anything else is refused: it is someone's folder, not a work folder.
-export function checkWorkFolder(work, given) {
+// The work folder to use: an empty or new folder, or one with a manifest.json for these files (this job's, from an
+// earlier run). Anything else is refused: someone's folder, or another job's work folder.
+export function checkWorkFolder(work, given, files = null, { holder = lockHolder } = {}) {
   if (!fs.existsSync(work)) return;
   if (!fs.statSync(work).isDirectory()) throw new Error(`${work} is a file, not a folder`);
-  if (fs.existsSync(path.join(work, 'manifest.json')) || !fs.readdirSync(work).length) return;
+  const h = holder(work);
+  if (h) throw new Error(inUse(work, h));
+  const mf = path.join(work, 'manifest.json');
+  if (fs.existsSync(mf)) {
+    if (files && !sameJob(readManifestSources(mf), files)) throw new Error(`${work} is the work folder of another job (other files): ${given ? 'pick a new folder with --work' : 'pick another name with --name, or a folder with --work'}`);
+    return;
+  }
+  if (!fs.readdirSync(work).filter((f) => f !== LOCK).length) return;
   throw new Error(`${work} is not empty and has no manifest.json, so it is not a work folder from this skill: ${given ? 'pick an empty or new folder with --work' : 'pick another name with --name, or a folder with --work'}`);
+}
+const readManifestSources = (mf) => readJson(mf, {}).sources || [];
+// The same job: the earlier manifest lists at least one of these files (a rerun, or a file added to the job).
+const sameKey = (p) => (WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
+export function sameJob(sources, files) {
+  const have = new Set(sources.map((s) => s.original && sameKey(s.original)).filter(Boolean));
+  return files.some((f) => have.has(sameKey(f)));
+}
+// The default name: the video's own name for one file, the folder's name for a folder (or for several files).
+export function jobName(inputs, files, isDir = (p) => fs.statSync(p).isDirectory()) {
+  const first = inputs[0];
+  if (isDir(first)) return path.basename(first);
+  return files.length === 1 ? path.basename(first, path.extname(first)) : path.basename(path.dirname(first));
+}
+// The default work folder: VideoWork/<name>, when it is new, empty or this job's. Another job's folder is refused,
+// never renamed behind the user's back: the error names a free name to pass as --name.
+const usable = (work, files) => {
+  if (!fs.existsSync(work)) return true;
+  const mf = path.join(work, 'manifest.json');
+  return fs.existsSync(mf) ? sameJob(readManifestSources(mf), files) : fs.statSync(work).isDirectory() && !fs.readdirSync(work).filter((f) => f !== LOCK).length;
+};
+export function freeWorkFolder(root, name, files) {
+  const work = path.join(root, name);
+  if (usable(work, files)) return work;
+  let i = 2;
+  while (!usable(path.join(root, `${name}-${i}`), files)) i++;
+  throw new Error(`${work} is the work folder of another job (other files). Ask the user, then run again with --name ${name}-${i} (a new folder), or --work <folder>`);
+}
+
+// The plan the user saw (check-setup.mjs --plan) goes with the job: --plan <file>, else PLAN.md in this folder.
+export function copyPlan(work, given, cwd = process.cwd()) {
+  const from = given && given !== true ? resolveHome(given) : path.join(cwd, 'PLAN.md');
+  const to = path.join(work, 'PLAN.md');
+  if (!fs.existsSync(from) || path.resolve(from) === path.resolve(to)) return null;
+  fs.copyFileSync(from, to);
+  return to;
 }
 
 async function main() {
   const { flags, rest } = args();
-  if (!rest.length) throw new Error('usage: node preflight.mjs <file or folder> [...] [--work <folder>] [--name <project>] [--copy] [--json]');
+  if (!rest.length) throw new Error('usage: node preflight.mjs <file or folder> [...] [--work <folder>] [--name <project>] [--copy] [--plan PLAN.md] [--json]');
   const files = listVideos(rest);
   if (!files.length) throw new Error(`no video files in ${rest.join(', ')}`);
-  const first = resolveHome(rest[0]);
-  const name = slug(flags.name || (fs.statSync(first).isDirectory() ? path.basename(first) : path.basename(path.dirname(first)))) || 'video-edit';
-  const work = flags.work ? resolveHome(flags.work) : path.join(defaultWorkRoot(), name);
-  checkWorkFolder(work, Boolean(flags.work));
+  const name = slug(flags.name || jobName(rest.map(resolveHome), files)) || 'video-edit';
+  const work = flags.work ? resolveHome(flags.work) : freeWorkFolder(defaultWorkRoot(), name, files);
+  checkWorkFolder(work, Boolean(flags.work), files);
   const inWork = files.filter((f) => isInside(work, f));
   if (inWork.length) throw new Error(`${inWork.map((f) => path.basename(f)).join(', ')} ${inWork.length > 1 ? 'are' : 'is'} inside the work folder ${work}: keep the footage outside it (the work folder gets cleaned up), or pick another --work`);
   fs.mkdirSync(work, { recursive: true });
+  lockWork(work, 'preflight');
   const old = fs.existsSync(path.join(work, 'manifest.json')) ? loadManifest(work) : null;
   const warnings = [];
   const sources = [];
@@ -129,8 +178,12 @@ async function main() {
   if (workCloud) warnings.push(`the work folder ${work} is inside ${workCloud}: pick one outside it (--work), such as ${defaultWorkRoot()}`);
   if (free !== null && free < need) warnings.push(`not enough space: the job needs about ${gb(need)} and ${gb(free)} is free on the drive with ${work}`);
 
-  const manifest = { version: 1, name, work, created: old?.created || new Date().toISOString(), sources };
+  // one HyperFrames version for the whole job: a release that comes out mid-job can't break it
+  const hyperframes = pinHyperframes(old?.hyperframes);
+  const manifest = { version: 1, name, work, created: old?.created || new Date().toISOString(), ...(hyperframes ? { hyperframes } : {}), sources };
   saveManifest(work, manifest);
+  if (flags.plan && flags.plan !== true && !fs.existsSync(resolveHome(flags.plan))) warnings.push(`no plan file at ${resolveHome(flags.plan)}, so none was copied to the work folder`);
+  copyPlan(work, flags.plan);
 
   const report = { work, files: sources.length, length: clock(seconds, 0), size: gb(bytes), need: gb(need), free: free === null ? 'unknown' : gb(free), copied: copy, warnings,
     sources: sources.map((s) => ({ id: s.id, name: s.name, length: s.duration ? clock(s.duration, 0) : null, size: s.size ? gb(s.size) : null,
@@ -138,6 +191,7 @@ async function main() {
       sound: s.audio ? `${s.audio.codec} ${s.audio.channels} ch` : null, ...(s.cloud ? { cloud: s.cloud + (s.cloudOnly ? ', cloud-only' : '') } : {}), ...(s.error ? { error: s.error } : {}), ...(s.deferred ? { error: 'cloud-only, not read yet' } : {}) })) };
   if (flags.json) { console.log(JSON.stringify(report, null, 1)); return; }
   console.log(`work folder: ${work}`);
+  if (manifest.hyperframes) console.log(`hyperframes: ${manifest.hyperframes} for this whole job (scripts/hf.mjs and the other scripts use it)`);
   for (const s of report.sources) console.log(`${s.id}  ${s.name}  ${s.error ? `ERROR ${s.error}` : `${s.length}  ${s.size}  ${s.picture || 'no picture'}  ${s.sound || 'NO SOUND'}${s.cloud ? `  [${s.cloud}]` : ''}`}`);
   console.log(`total: ${report.files} files, ${report.length}, ${report.size}; needs about ${report.need}, free ${report.free}`);
   for (const w of warnings) console.log(`warning: ${w}`);

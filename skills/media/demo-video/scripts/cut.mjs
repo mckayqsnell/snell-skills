@@ -6,13 +6,14 @@
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJson } from './read-json.mjs';
 import { execFileSync } from 'node:child_process';
 
 const [clip, out, spec, width = '3200'] = process.argv.slice(2);
 const ROOT = process.cwd();
 if (!clip || !out || !spec) { console.error('usage: node recorder/cut.mjs <clip> <out> "<from>-<to>@<speed>,..." [width]'); process.exit(1); }
 const src = path.join(ROOT, 'raw', `${clip}.mp4`);
-const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'raw', `${clip}.events.json`), 'utf8'));
+const meta = readJson(path.join(ROOT, 'raw', `${clip}.events.json`));
 const segs = spec.split(',').map((s) => {
   // "t~hold" freezes the frame at t for hold seconds
   if (s.includes('~')) { const [t, hold] = s.split('~').map(Number); return { from: t, to: t, speed: 1, hold }; }

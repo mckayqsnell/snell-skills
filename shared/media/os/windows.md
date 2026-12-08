@@ -1,30 +1,51 @@
 <!-- Synced from shared/media/os/windows.md by pnpm run shared: edit it there. -->
 # Windows
 
-`check-setup.mjs` sent you here. Fix what it marked `MISSING` (ask first: `../tools/install.md`), run it again until it prints `ready: yes`, then go back to the step that sent you.
+`check-setup.mjs` sent you here. Fix what it marked `MISSING` (ask first: `../tools/install.md`; the lines are in `../tools/tools.md`), run it again until it prints `ready: yes`, then go back to the step that sent you.
 
 ## Which shell
 
-Claude Code on Windows runs commands in Git Bash or, when Git for Windows is not installed, in PowerShell. In Git Bash every command works as written. In PowerShell the `node …` commands work too; write `$env:NAME = "value"` where a step says `export NAME=value`, and if `npm` or `npx` is refused ("running scripts is disabled"), use `npm.cmd` and `npx.cmd`. Git Bash makes the rest smoother: offer it once (`winget install -e --id Git.Git --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity`, then restart Claude Code).
+Claude Code on Windows runs commands in Git Bash or, when Git for Windows is not installed, in PowerShell. Many users have only PowerShell: write each command for it first.
 
-Quote every path: Windows user folders often have spaces (`C:\Users\First Last`). Forward slashes work in paths given to `node`.
+| Job | PowerShell | Git Bash |
+|---|---|---|
+| Set a variable | `$env:NAME = "value"` | `export NAME=value` |
+| Run a skill script | `node "<skill>\scripts\check-setup.mjs" --plan PLAN.md` | `node "<skill>/scripts/check-setup.mjs" --plan PLAN.md` |
+| Open a file or folder | `Invoke-Item "<path>"` | `cmd //c start "" "<path>"` |
+| Home folder | `$HOME` or `$env:USERPROFILE` | `~` |
 
-## Install what's missing
+- **Open a file or folder** only when the user is at this computer and asked or agreed; never in a run with no one watching. Otherwise give the path.
+- `npm` or `npx` refused ("running scripts is disabled")? Use `npm.cmd` and `npx.cmd`. Don't change the execution policy.
+- **Quote every path.** User folders often have spaces (`C:\Users\First Last`). Forward slashes work in paths given to `node`.
+- **Writing a file in Windows PowerShell 5.1** (the built-in one): `>` writes UTF-16, and `Out-File` set to UTF-8 adds a BOM. JSON readers and Python choke on both. Use your file-writing tool, or `[IO.File]::WriteAllText("$PWD\<file>", $text)` (UTF-8, no BOM; give a full path, as .NET ignores `cd`). For HyperFrames output, `hf.mjs` has `--save-output <file>` (`../tools/hyperframes.md`). For another command's output: `[IO.File]::WriteAllText("$PWD\<file>", (<command> | Out-String))`. The skills' scripts read JSON with a BOM or in UTF-16 (`scripts/read-json.mjs`), but other tools don't.
+- **Python on this console** prints in cp1252 and crashes on other Unicode. Set `$env:PYTHONUTF8 = "1"` first.
+- Git Bash makes bash lines run as written. Offer it once if many bash steps fail (`../tools/tools.md`, then restart Claude Code).
 
-| Missing | Install |
-|---|---|
-| node | `winget install -e --id OpenJS.NodeJS.LTS --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity`. It installs for every user, so Windows shows an admin prompt: tell the user first; with no admin rights, IT has to install it (or allow it in Company Portal). HyperFrames needs Node 22.19 or newer; the LTS is fine. Claude Code's shell won't see the new `node` until it restarts: until then run it by its full path, `"/c/Program Files/nodejs/node.exe"` in Git Bash (`& "C:\Program Files\nodejs\node.exe"` in PowerShell). |
-| ffmpeg | `winget install -e --id Gyan.FFmpeg --scope user --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity` (it brings `ffprobe`; no admin needed; a few hundred MB on disk). The two `--accept` flags agree to winget's and the package's terms for the user, so say so when you ask. The scripts find it right away, with no restart: they also look in winget's own folder. |
-| hyperframes, speech model | Only Parakeet works out of the box here: see `../tools/transcribe.md`. |
+## Installs
 
-**winget missing, blocked or stuck?** Company laptops often turn it off. Ask the user to ask IT, or to download the "essentials" zip from gyan.dev and unzip it into `%LOCALAPPDATA%\ffmpeg` (Win+R, type `%LOCALAPPDATA%`, make an `ffmpeg` folder there). The scripts look there too.
+- **Look before you install.** A tool can be there but off PATH (often on Windows Server, or under a service account):
+  - Node: `Get-ChildItem "$env:LOCALAPPDATA\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:ProgramFiles\nodejs" -Filter node.exe -Recurse -Depth 1 -ErrorAction SilentlyContinue`. Found: `$env:PATH = "<its folder>;$env:PATH"` in each command. Don't install it again.
+  - winget: `Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"`. There: run it by that full path.
+  - The scripts look in all these folders by themselves (`scripts/tool-path.mjs`).
+- **winget with `--scope user`** needs no admin (ffmpeg, uv). Node installs for every user, so Windows shows an admin prompt: the user runs that line (`../tools/install.md` "Run a line yourself"). With no admin rights, IT has to install it, or allow it in Company Portal. HyperFrames needs Node 22.19 or newer; the LTS is fine.
+- **No winget** (blocked, or Windows Server)? Ask, then unzip by hand into `%LOCALAPPDATA%` (Win+R, type `%LOCALAPPDATA%`), where the scripts look:
+  - ffmpeg: gyan.dev's "essentials" zip into `%LOCALAPPDATA%\ffmpeg`.
+  - Node: the Windows zip from nodejs.org into `%LOCALAPPDATA%\nodejs`. No admin needed.
+- **After an install,** open terminals keep the old PATH. The scripts find new tools anyway. For your own `ffmpeg` or `node` calls, refresh this shell's PATH (it adds winget's `Links` folder, where a winget ffmpeg goes): `$env:PATH = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:LOCALAPPDATA\Microsoft\WinGet\Links"`. Or open a new terminal, or restart Claude Code (the conversation is kept, and `/resume` brings it back). A new Node by full path: `& "C:\Program Files\nodejs\node.exe"`.
+- **winget not found?** It is often only in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Run it by that path: `& "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe" install ...`. `install.mjs` and `check-setup.mjs` already do.
+- **hyperframes, speech model:** only Parakeet works out of the box here: see `../tools/transcribe.md`.
+- **Installing the skills themselves:** if `claude plugin …` is not available (the desktop app), type `/plugin` in the message box and add the marketplace there.
 
-**If you do need a restart** (a tool the scripts don't look for), tell the user plainly: "Close and reopen Claude Code; this conversation is kept, and `/resume` brings it back."
+## OneDrive
 
-**Installing the skills themselves:** if `claude plugin …` is not available (the desktop app), type `/plugin` in the message box and add the marketplace there.
+Windows backs up Desktop, Documents and Pictures to OneDrive by default.
+
+- Files there can be cloud-only placeholders: opening one downloads all of it, and a sync can lock a file mid-job.
+- Read from there if you must, but keep work folders out: suggest a folder in the user's home, like `C:\Users\<name>\Videos`.
+- `scripts/cloud.mjs` spots these folders and placeholder files.
 
 ## Good to know
 
-- HyperFrames should find Chrome or Edge by itself. If it can't find a browser, point it at Edge with `HYPERFRAMES_BROWSER_PATH`.
-- Keep work folders out of OneDrive. Windows backs Desktop and Documents up to it by default, so files there go to the cloud and can be held while syncing. Suggest a folder in the user's home, like `C:\Users\<name>\Videos`.
-- Show the user a result with `cmd //c start "" "<file>"` in Git Bash, or `Invoke-Item "<file>"` in PowerShell.
+- **Smart App Control** (Windows 11) or company security can block an unsigned file a tool downloads. If a step fails with "blocked" or "not trusted", tell the user in plain words, and ask IT rather than turning the protection off.
+- No Chrome? The scripts use Edge, which every Windows has. HyperFrames should find Chrome or Edge by itself. If not, point it at Edge (`../tools/hyperframes.md`).
+- Transcription needs Parakeet here, and Windows on ARM can't run it yet (`../tools/transcribe.md`).

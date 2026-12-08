@@ -46,4 +46,4 @@ The voice leads. With a voice:
 
 - UI sounds go quieter: `sfx.mjs <cut> --gain 0.35`.
 - Music is a bed under the voice, about −28 LUFS, ducked while the voice talks. Make the ducked bed before the render (`../tools/ffmpeg.md` "Duck music under a voice"), keyed on a voice track as long as the music: pad each scene's voice wav to its scene start with `adelay` and `amix` them.
-- Master the render for a voice (`../tools/ffmpeg.md` "Master"). Check the voice with `npx hyperframes transcribe` on the render: every line should come back word for word.
+- Master the render for a voice (`../tools/ffmpeg.md` "Master"). Check the voice with `node "<skill>/scripts/hf.mjs" transcribe <render>`: every line should come back word for word.
