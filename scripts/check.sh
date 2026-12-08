@@ -163,19 +163,19 @@ step_encoding() {
 # built-in Windows PowerShell 5.1 (powershell.exe), which most people there run.
 # In CI on Windows, 5.1 must be there; it is never skipped.
 step_powershell() {
-  local bad=()
+  local broken=()
   if command -v powershell.exe >/dev/null; then
-    ps_parse powershell.exe "Windows PowerShell 5.1" || bad+=("Windows PowerShell 5.1 (powershell.exe)")
+    ps_parse powershell.exe "Windows PowerShell 5.1" || broken+=("Windows PowerShell 5.1 (powershell.exe)")
   elif [ "${CI:-}" = "true" ] && [ "${RUNNER_OS:-}" = "Windows" ]; then
     echo "❌ powershell.exe (Windows PowerShell 5.1) is not on PATH on this Windows runner" >&2
     exit 1
   fi
   if need_cmd pwsh "macOS: brew install powershell; Windows: winget install Microsoft.PowerShell"; then
-    ps_parse pwsh "PowerShell 7" || bad+=("PowerShell 7 (pwsh)")
+    ps_parse pwsh "PowerShell 7" || broken+=("PowerShell 7 (pwsh)")
   fi
-  if [ "${#bad[@]}" -gt 0 ]; then
+  if [ "${#broken[@]}" -gt 0 ]; then
     local who
-    for who in "${bad[@]}"; do echo "❌ $who could not parse the PowerShell blocks marked above." >&2; done
+    for who in "${broken[@]}"; do echo "❌ $who could not parse the PowerShell blocks marked above." >&2; done
     exit 1
   fi
 }
