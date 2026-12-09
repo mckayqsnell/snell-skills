@@ -266,11 +266,11 @@ test("work folder name: the video's own name; another job's folder is never reus
   }
 });
 
-test("W2: two files in one folder get their own work folders; neither job's manifest is rewritten", () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ev-w2-"));
+test("work folder: two files in one folder get their own work folders; neither job's manifest is rewritten", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ev-two-files-"));
   try {
-    const a = path.join(tmp, "in", "W1a.mp4");
-    const b = path.join(tmp, "in", "W2.mp4");
+    const a = path.join(tmp, "in", "lesson-one.mp4");
+    const b = path.join(tmp, "in", "lesson-two.mp4");
     const root = path.join(tmp, "VideoWork");
     const wa = freeWorkFolder(
       root,
@@ -458,7 +458,7 @@ test("tooBig: a captioned render is held to 1.5 times the lower of the footage's
   assert.equal(fat.shrink, true);
   assert.equal(fat.mbps, 8.32);
   assert.equal(tooBig({ bytes: 90e6, seconds: 250, refBytes: 74e6, refSeconds: 250 }).shrink, false);
-  // Mac round 2: 2.25 Mb/s captioned, 2.38 Mb/s plain cut (VideoToolbox), 1.15 Mb/s footage: too big, and the
+  // a real case: 2.25 Mb/s captioned, 2.38 Mb/s plain cut (VideoToolbox), 1.15 Mb/s footage: too big, and the
   // limit it shrinks to puts 4 minutes near 50 MB
   const r2 = tooBig({ bytes: (2.25e6 * 269) / 8, seconds: 269, refBytes: (2.38e6 * 269) / 8, refSeconds: 269, srcBytes: (1.15e6 * 360) / 8, srcSeconds: 360 });
   assert.equal(r2.shrink, true);
@@ -516,7 +516,7 @@ test("captions: at most 2 lines of 42 characters, in the .srt cues and in the Hy
   for (const q of cues(words)) for (const line of q.text.split("\n")) assert.ok(line.length <= 42, line);
   assert.equal(fits("one two three", 42, 2), true);
   assert.equal(fits(`${long} ${long} ${long}`, 42, 2), false);
-  // Mac round 2: a cue of about 70 characters shown as one line, and a cue too long for 2 lines
+  // a real case: a cue of about 70 characters shown as one line, and a cue too long for 2 lines
   const srt =
     "1\n00:01:38,178 --> 00:01:43,197\nit. Sorry, I lost my place for a second, right, let's open the article on material\n\n" +
     "2\r\n00:01:44,000 --> 00:01:50,000\r\nthis cue is far too long for two lines of forty two characters so it is split into two cues in turn\r\n";
@@ -1011,7 +1011,7 @@ test("Codex's macOS sandbox: never the Chrome app (it crashes with a dialog); a 
 
 test("recommendFps: strong machines get 60 fps, light ones 30", () => {
   assert.equal(recommendFps({ cores: 14, ramGb: 48, appleSilicon: true }).fps, 60); // MacBook Pro, Apple M4 Pro
-  assert.equal(recommendFps({ cores: 2, ramGb: 16, appleSilicon: false }).fps, 30); // 2 vCPU Windows Server VM
+  assert.equal(recommendFps({ cores: 2, ramGb: 16, appleSilicon: false }).fps, 30); // 2 vCPU cloud machine
   assert.equal(recommendFps({ cores: 4, ramGb: 8, appleSilicon: false }).fps, 30); // small laptop
 });
 test("recommendFps: edit-video keeps the footage's frame rate, unless it is 60 on a light machine", () => {
