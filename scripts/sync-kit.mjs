@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { isMain } from "./lib/is-main.mjs";
 
 export const EXIT = Object.freeze({ OK: 0, DRIFT: 1, USAGE: 2 });
 
@@ -293,6 +294,6 @@ export async function run(argv, { root: rootIn, build, log: logIn } = {}) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === (await realpath(process.argv[1]).catch(() => process.argv[1]))) {
+if (isMain(import.meta.url)) {
   process.exitCode = await run(process.argv.slice(2));
 }

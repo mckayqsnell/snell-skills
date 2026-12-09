@@ -18,6 +18,15 @@
 #                     Markdown link and ../ path in a skill's Markdown files exists
 #   - skill-docs      every skill folder is named in README.md and in the
 #                     plugin.json and marketplace.json descriptions
+#   - tools-table     the tools table in shared/media/tools/tools.md matches
+#                     shared/media/scripts/tools.mjs (fix: pnpm run fix)
+#   - skill-rules     a skill that installs tools keeps the plan and install gates;
+#                     HyperFrames only through hf.mjs or install.mjs; media scripts
+#                     read JSON through readJson; no PowerShell 5.1 file writes that
+#                     make UTF-16 or a BOM
+#   - encoding        no .json starts with a BOM; a .ps1 with non-ASCII text has one
+#   - powershell      every ```powershell block in the Markdown parses in pwsh 7 and,
+#                     on Windows, in Windows PowerShell 5.1 (powershell.exe)
 #   - shellcheck      shellcheck passes on every tracked .sh file
 #   - node-syntax     `node --check` passes on every skill script (.mjs, .js) and repo script
 #   - markdownlint    no broken tables or code fences (.markdownlint-cli2.jsonc)
@@ -35,15 +44,17 @@
 #                     subtitles and clips (skipped when skills/media/edit-video/ is not there)
 #   - ci-steps        every step above runs in some job in .github/workflows/ci.yml
 #
-# A tool that is missing locally (shellcheck, ffmpeg) skips its step with a
-# warning. In CI (CI=true) a missing tool fails the step instead.
+# A tool that is missing locally (shellcheck, ffmpeg, pwsh) skips its step with a
+# warning. In CI (CI=true) a missing tool fails the step instead. The skill-docs,
+# links, frontmatter, skill-rules and encoding steps mark each problem on its file
+# and line in a pull request (GitHub's ::error annotations).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
 
 BIN="$ROOT/node_modules/.bin"
-STEPS=(version validate skills-list frontmatter links skill-docs shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video edit-video ci-steps)
+STEPS=(version validate skills-list frontmatter links skill-docs tools-table skill-rules encoding powershell shellcheck node-syntax markdownlint scrub tests kit-sync shared-sync plain-language changeset demo-video edit-video ci-steps)
 SKIPPED=()
 
 SCRATCH="$(mktemp -d)"
@@ -134,6 +145,46 @@ step_links() {
 
 step_skill-docs() {
   node scripts/check-skills.mjs docs
+}
+
+step_tools-table() {
+  node scripts/tools-table.mjs --check || { echo "Run: pnpm run fix" >&2; exit 1; }
+}
+
+step_skill-rules() {
+  node scripts/check-skills.mjs rules
+}
+
+step_encoding() {
+  node scripts/check-skills.mjs encoding
+}
+
+# Both PowerShells parse every block: pwsh 7 (any system) and, on Windows, the
+# built-in Windows PowerShell 5.1 (powershell.exe), which most people there run.
+# In CI on Windows, 5.1 must be there; it is never skipped.
+step_powershell() {
+  local broken=()
+  if command -v powershell.exe >/dev/null; then
+    ps_parse powershell.exe "Windows PowerShell 5.1" || broken+=("Windows PowerShell 5.1 (powershell.exe)")
+  elif [ "${CI:-}" = "true" ] && [ "${RUNNER_OS:-}" = "Windows" ]; then
+    echo "❌ powershell.exe (Windows PowerShell 5.1) is not on PATH on this Windows runner" >&2
+    exit 1
+  fi
+  if need_cmd pwsh "macOS: brew install powershell; Windows: winget install Microsoft.PowerShell"; then
+    ps_parse pwsh "PowerShell 7" || broken+=("PowerShell 7 (pwsh)")
+  fi
+  if [ "${#broken[@]}" -gt 0 ]; then
+    local who
+    for who in "${broken[@]}"; do echo "❌ $who could not parse the PowerShell blocks marked above." >&2; done
+    exit 1
+  fi
+}
+
+# ps_parse <exe> <label>: run check-powershell.ps1 in that PowerShell; each line it prints starts with the label.
+ps_parse() {
+  echo "  $2:"
+  "$1" -NoProfile -NonInteractive -File scripts/check-powershell.ps1 2>&1 | sed "s/^/  [$2] /"
+  return "${PIPESTATUS[0]}"
 }
 
 step_shellcheck() {

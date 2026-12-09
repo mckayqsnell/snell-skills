@@ -20,7 +20,9 @@
     "release": "changeset git-tag",
     "kit": "node scripts/sync-kit.mjs",
     "shared": "node scripts/sync-shared.mjs",
-    "test": "node --test scripts/sync-kit.test.mjs scripts/sync-shared.test.mjs kit-src/vocab-check.test.mjs kit-src/kit-js.test.mjs scripts/demo-video.test.mjs scripts/edit-video.test.mjs",
+    "tools-table": "node scripts/tools-table.mjs",
+    "fix": "node scripts/tools-table.mjs && node scripts/sync-shared.mjs",
+    "test": "node --test scripts/sync-kit.test.mjs scripts/sync-shared.test.mjs kit-src/vocab-check.test.mjs kit-src/kit-js.test.mjs scripts/demo-video.test.mjs scripts/edit-video.test.mjs scripts/media-gates.test.mjs",
     "check": "bash scripts/check.sh"
   },
   "devDependencies": {

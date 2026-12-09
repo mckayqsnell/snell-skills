@@ -6,9 +6,11 @@
 import './tool-path.mjs'; // Windows: find tools installed a moment ago
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJson } from './read-json.mjs';
 import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { guiBlocked, headlessShell } from './transcribe.mjs';
 
 // Resolves a package's folder; some packages don't export package.json, so walk up from the main file.
 function tryResolve(fromFile, name) {
@@ -16,7 +18,7 @@ function tryResolve(fromFile, name) {
   try { main = createRequire(fromFile).resolve(name); } catch { return null; }
   for (let d = path.dirname(main); d !== path.dirname(d); d = path.dirname(d)) {
     const pj = path.join(d, 'package.json');
-    if (fs.existsSync(pj) && JSON.parse(fs.readFileSync(pj, 'utf8')).name === name) return d;
+    if (fs.existsSync(pj) && readJson(pj, {}).name === name) return d;
   }
   return null;
 }
@@ -71,7 +73,7 @@ export function findPlaywright() {
   let appDir = process.env.APP_DIR;
   for (const d of [process.cwd(), path.dirname(process.cwd())]) {
     const cfg = path.join(d, 'demo-video.json');
-    if (!appDir && fs.existsSync(cfg)) appDir = JSON.parse(fs.readFileSync(cfg, 'utf8')).app;
+    if (!appDir && fs.existsSync(cfg)) appDir = readJson(cfg).app;
   }
   for (const dir of [appDir, process.cwd()].filter(Boolean)) {
     const pj = path.join(path.resolve(dir), 'package.json');
@@ -94,15 +96,22 @@ export async function loadPlaywright() {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const dir = findPlaywright();
   if (!dir) { console.error('not found'); process.exit(1); }
-  const { version } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const { version } = readJson(path.join(dir, 'package.json'));
   console.log(`${dir} (${version})`);
 }
 
-// The one browser order every script uses: Chrome if it is installed, then Edge on Windows (always there), then
-// Playwright's own Chromium (the only one on Linux on ARM). It moves on only when a browser is not installed; any
+// The one browser order every script uses: Chrome if it is installed, then Edge (always there on Windows; Windows
+// Server and some work laptops have no Chrome), then Playwright's own Chromium (the only one on Linux on ARM). It moves on only when a browser is not installed; any
 // other error (a crash, a bad flag, missing libraries) is the real problem, so it is thrown as it is.
+export const SANDBOX_NO_BROWSER = 'Codex\'s sandbox stops the Chrome app from starting (it crashes, and macOS shows "quit unexpectedly"), and there is no headless browser here. Run this step outside the sandbox: ask the user to approve running it with full access.';
 export async function launchBrowser(chromium, { channel = 'chrome', ...opts } = {}) {
-  for (const ch of [channel, process.platform === 'win32' && 'msedge'].filter(Boolean)) {
+  // In Codex's macOS sandbox only a headless shell starts; the Chrome or Edge app would crash with a dialog.
+  if (guiBlocked()) {
+    const shell = headlessShell();
+    if (!shell) throw new Error(SANDBOX_NO_BROWSER);
+    return { browser: await chromium.launch({ ...opts, headless: true, executablePath: shell }), channel: null };
+  }
+  for (const ch of [...new Set([channel, 'msedge'])]) {
     try { return { browser: await chromium.launch({ ...opts, channel: ch }), channel: ch }; } catch (e) {
       if (!/distribution '[^']+' is not found|Executable doesn't exist/i.test(String(e.message || e))) throw e;
     }

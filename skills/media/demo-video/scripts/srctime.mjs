@@ -5,10 +5,11 @@
 // Re-run it after every re-cut, so impacts and chimes stay on their frames.
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJson } from './read-json.mjs';
 
 const [cut, list, offsetArg] = process.argv.slice(2);
 if (!cut || !list) { console.error('usage: srctime.mjs <cut> <t1,t2,...> [offset]'); process.exit(1); }
-const { segments } = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'assets/data', `${cut}.json`), 'utf8'));
+const { segments } = readJson(path.join(process.cwd(), 'assets/data', `${cut}.json`));
 const offset = Number(offsetArg || 0);
 function map(t) {
   const hold = segments.find((g) => g.hold && Math.abs(t - g.from) < 1e-6);

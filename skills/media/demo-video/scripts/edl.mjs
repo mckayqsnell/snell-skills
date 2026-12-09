@@ -21,6 +21,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { snap, audioQuiet } from './snap.mjs';
+import { readJson } from './read-json.mjs';
 
 const ROOT = process.cwd();
 const FADE = 0.03;
@@ -66,7 +67,7 @@ export function ffGraph(inputs, graph, tail, scratch) {
 
 function main() {
   const file = path.resolve(ROOT, process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'cut/edl.json');
-  const plan = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const plan = readJson(file);
   const out = plan.out || 'talk';
   const takes = [...new Set(plan.keep.map((k) => k.take))];
   const words = {}; const src = {};
@@ -74,7 +75,7 @@ function main() {
     src[t] = takeFile(t);
     if (!src[t]) throw new Error(`no raw/${t}.mp4 (or .mov, .mkv, .webm)`);
     const wf = path.join(ROOT, 'raw', `${t}.words.json`);
-    words[t] = fs.existsSync(wf) ? JSON.parse(fs.readFileSync(wf, 'utf8')) : null;
+    words[t] = fs.existsSync(wf) ? readJson(wf) : null;
     if (!words[t]) console.warn(`no raw/${t}.words.json: ${t} is cut exactly where edl.json says (run cutplan.mjs transcribe)`);
   }
   const snapped = plan.keep.map((k) => snap(k, words[k.take], words[k.take] ? audioQuiet(src[k.take]) : null));

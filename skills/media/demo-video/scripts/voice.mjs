@@ -3,7 +3,7 @@
 //   node recorder/voice.mjs check                       which voices this machine can use (never prints a key)
 //   node recorder/voice.mjs samples <provider> [voice,voice,...] [--text "..."]
 //                                                       one sample line per voice, plus voice/samples.html to listen
-//   node recorder/voice.mjs make [--takes 2] [--only id,id]
+//   node recorder/voice.mjs make [--takes 2] [--only id,id] [--yes-download]   (--yes-download: after a yes to the speech model)
 //                                                       every line in voice/script.json, best of N takes, trimmed and
 //                                                       levelled: assets/voice/<id>.wav and <id>.words.json
 //   node recorder/voice.mjs place <track> [--duration s]
@@ -17,7 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { hf, transcribe, parakeetInstalled, PARAKEET_FIX } from './transcribe.mjs';
+import { hf, transcribe, parakeetInstalled, parakeetFix } from './transcribe.mjs';
+import { readJson } from './read-json.mjs';
 
 const ROOT = process.cwd();
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,7 @@ const SAMPLE_TEXT = 'Here is the whole report, built in one click. Every row che
 const opt = (name, dflt) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : dflt; };
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26, ...o });
 const tryRun = (cmd, args, o) => { try { return run(cmd, args, o); } catch { return null; } };
-const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+// JSON reads go through read-json.mjs: a BOM or UTF-16 from Windows PowerShell 5.1 is fine.
 
 // --- Where things live ---
 export function pythonPath(env = process.env) {
@@ -200,7 +201,7 @@ async function check() {
   };
   // Every voice line is checked by transcribing it, so the transcriber counts too.
   const win = process.platform === 'win32';
-  out.transcriber = win ? { ok: parakeetInstalled(), engine: 'parakeet', fix: PARAKEET_FIX } : { ok: true, engine: 'auto (Parakeet if installed, else whisper)' };
+  out.transcriber = win ? { ok: parakeetInstalled(), engine: 'parakeet', fix: parakeetFix() } : { ok: true, engine: 'auto (Parakeet if installed, else whisper)' };
   if (!mac) { out.ming.why = 'needs an Apple Silicon Mac'; out.fish.why = 'needs an Apple Silicon Mac'; }
   const venv = path.join('~', '.cache', 'snell-skills', 'mlx-audio', '.venv');
   const vpy = win ? `${venv}\\Scripts\\python.exe` : `${venv}/bin/python`;
@@ -283,7 +284,7 @@ async function make() {
       if (!fs.existsSync(src)) continue;
       const fin = path.join(raw, `${name}.fin.wav`);
       const seconds = finish(src, fin);
-      const words = transcribe(fin);
+      const words = transcribe(fin, { yesDownload: process.argv.includes('--yes-download') });
       cands.push({ take: k, file: fin, seconds: +seconds.toFixed(2), words, sim: +Math.max(similarity(l.text, heardText(words)), l.say ? similarity(l.say, heardText(words)) : 0).toFixed(3) });
     }
     if (!cands.length) throw new Error(`no take came out for ${l.id}`);
@@ -376,5 +377,5 @@ if (isMain) {
     else if (cmd === 'make') await make();
     else if (cmd === 'place') place(process.argv[3] || 'story-cut');
     else { console.error('usage: node recorder/voice.mjs check | samples <provider> [voices] | make [--takes N] [--only ids] | place <track>'); process.exit(1); }
-  } catch (e) { console.error(`voice: ${e.message}`); process.exit(1); }
+  } catch (e) { console.error(`voice: ${e.message}`); process.exit(e.exitCode || 1); }
 }

@@ -1,7 +1,9 @@
-// Step 6: the edit list she reads and approves before anything renders.
+// Step 6: the edit list the user reads and approves before anything renders.
 //   node <skill>/scripts/editlist.mjs check  [edit/edl.json] [--work <folder>]   the exact pieces as JSON, with flags
 //   node <skill>/scripts/editlist.mjs list   [edit/edl.json]                     edit/plan.md: keeps and cuts, plain words
-//                                                                                (prints only the summary and chapters)
+//                                                         (prints the summary, chapters and cuts: show that in the chat)
+//   node <skill>/scripts/editlist.mjs approve [edit/edl.json]                    after the user's yes to that list:
+//                                                         records it in edit/approved.txt; render.mjs needs it
 //   node <skill>/scripts/editlist.mjs stills [edit/edl.json] [--pieces 1-8]      a frame from each piece, and contact sheets
 //   node <skill>/scripts/editlist.mjs proxy  [edit/edl.json] [--pieces 3-5 | --joins 1-6] [--max 180]
 //        a small, low-quality clip to check: whole pieces, or 2 s on each side of each join (never a full render)
@@ -21,7 +23,7 @@ const said = (r, s) => {
   return ws.length <= 16 ? text : `${ws.slice(0, 7).map((w) => w.text).join(' ')} … ${ws.slice(-6).map((w) => w.text).join(' ')}`;
 };
 
-// edit/plan.md, the list she approves, and the short summary printed for you: the length and the chapters.
+// edit/plan.md, the list the user approves, and the short summary printed for you: the length and the chapters.
 function planMd(r) {
   const { segments, plan, manifest: m } = r;
   const name = (id) => source(m, id).name;
@@ -30,7 +32,7 @@ function planMd(r) {
   // the video's chapters: the first starts at piece 1 and 0:00, the rest at their pieces
   const heads = new Map(chs.map((c, k) => [k ? segments.filter((s) => s.chapter)[k].n : 1, c]));
   const card = (x) => +x.toFixed(2);
-  const summary = [`# Edit list: ${plan.title || r.name}`, '', `<!-- edl.json ${r.edlHash}: render.mjs checks this is the list she approved -->`, '',
+  const summary = [`# Edit list: ${plan.title || r.name}`, '', `<!-- edl.json ${r.edlHash}: render.mjs checks this is the list the user approved -->`, '',
     `**${clock(r.total, 0)}** long, from ${clock(r.footage, 0)} of footage (${Math.round((kept / r.footage) * 100)}% kept). ${segments.length} pieces${chs.length ? `, ${chs.length} chapters` : ''}.`
     + `${r.cards.title ? ` Title card ${card(r.cards.seconds)} s.` : ''}${r.cards.end ? ` End card ${card(r.cards.seconds)} s.` : ''}`, ''];
   if (chs.length) summary.push('| Chapter | Starts at | Length |', '|---|---|---|', ...chs.map((c) => `| ${c.title} | ${clock(Math.floor(c.start), 0)} | ${clock(c.end - c.start, 0)} |`), '');
@@ -46,6 +48,10 @@ function planMd(r) {
   const cut = r.cut;
   md.push('', `## Cut (${cut.length} parts, ${clock(cut.reduce((a, c) => a + c.to - c.from, 0), 0)})`, '');
   for (const c of cut) md.push(`- ${name(c.src)} ${clock(c.from)} to ${clock(c.to)} (${clock(c.to - c.from, 0)}): ${c.why}`);
+  // the cuts go in the chat too, so the user sees what goes (at most 15 lines; the rest are in plan.md)
+  const cutLines = cut.slice(0, 15).map((c) => `- cut ${name(c.src)} ${clock(c.from)} to ${clock(c.to)}: ${c.why}`);
+  if (cut.length > 15) cutLines.push(`- and ${cut.length - 15} more cuts (plan.md)`);
+  if (cutLines.length) summary.push(`**Cut** (${cut.length}):`, '', ...cutLines, '');
   return { md: md.join('\n') + '\n', summary: summary.join('\n') + '\n' };
 }
 
@@ -97,7 +103,14 @@ async function main() {
     const { md, summary } = planMd(r);
     const file = workPath(work, 'edit', 'plan.md');
     writeAtomic(file, md);
-    console.log(`${summary}\nThe whole list (every piece and cut, for her): ${file}`);
+    console.log(`Show this in the chat now, word for word, then ask for a yes. A yes given up front does not skip it.\n\n${summary}\nThe whole list (every piece and cut, for the user): ${file}\n`
+      + `After their yes: editlist.mjs approve${rest[1] ? ` ${rest[1]}` : ''} --work "${work}"`);
+  } else if (cmd === 'approve') {
+    const planFile = workPath(work, 'edit', 'plan.md');
+    const listed = fs.existsSync(planFile) && fs.readFileSync(planFile, 'utf8').includes(`edl.json ${r.edlHash}`);
+    if (!listed) throw new Error('edit/plan.md is not from this edl.json: run editlist.mjs list, show its output in the chat, and approve after their yes');
+    writeAtomic(workPath(work, 'edit', 'approved.txt'), `edl.json ${r.edlHash} approved ${new Date().toISOString()}\n`);
+    console.log(`approved: edl.json ${r.edlHash}. render.mjs renders this list.`);
   } else if (cmd === 'stills') {
     console.log(JSON.stringify(await stills(r, sel), null, 1));
   } else if (cmd === 'proxy') {
@@ -108,7 +121,7 @@ async function main() {
     } else parts = sel.map((s) => ({ src: s.src, from: s.from, to: s.to, label: `piece ${s.n}` }));
     if (parts.length > 40) throw new Error(`${parts.length} parts is too many for one proxy: pick fewer with --pieces or --joins`);
     console.log(JSON.stringify(await proxy(r, parts, Number(flags.max || 180)), null, 1));
-  } else throw new Error('usage: node editlist.mjs check|list|stills|proxy [edit/edl.json] [--work <folder>]');
+  } else throw new Error('usage: node editlist.mjs check|list|approve|stills|proxy [edit/edl.json] [--work <folder>]');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

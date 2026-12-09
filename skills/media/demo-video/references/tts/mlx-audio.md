@@ -16,7 +16,7 @@ Samples: `node recorder/voice.mjs samples ming US_Emma,UK_George` (or `samples f
 The user can have the demo read in their own voice without recording the whole thing:
 
 1. They read the paragraph below for 15 to 20 seconds, in a quiet room, about a hand's width from the mic, at their normal pace. On a Mac: QuickTime → New Audio Recording, or `ffmpeg -f avfoundation -i ":0" -t 20 -ac 1 voice/me.wav`.
-2. Save it as `voice/me.wav`, and what they said, word for word, as `voice/me.txt`. From a longer recording, cut 15–20 s of clean talk with no long pause: `ffmpeg -ss <start> -t 18 -i take.mov -vn -ac 1 -ar 48000 voice/me.wav`, run `npx hyperframes transcribe voice/me.wav`, and put what it heard in `me.txt` (fix only words it got plainly wrong). Delete any longer audio you pulled out of their recording when you are done.
+2. Save it as `voice/me.wav`, and what they said, word for word, as `voice/me.txt`. From a longer recording, cut 15–20 s of clean talk with no long pause: `ffmpeg -ss <start> -t 18 -i take.mov -vn -ac 1 -ar 48000 voice/me.wav`, run `node "<skill>/scripts/hf.mjs" transcribe voice/me.wav`, and put what it heard in `me.txt` (fix only words it got plainly wrong). Delete any longer audio you pulled out of their recording when you are done.
 3. Set `"voice": "me"` with `fish` (closest copy) or `ming`.
 
 > Hi, thanks for joining. In the next minute I'll walk you through a small tool that saves a lot of clicking, and I think you're going to like it.

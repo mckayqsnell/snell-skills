@@ -158,6 +158,8 @@ test('cues: long speech splits into short two-line cues', () => {
     assert.ok(q.end - q.start <= 6.5);
   }
   assert.equal(wrap('short'), 'short');
+  const url = 'https://example.com/a/very/long/path/that/goes/past/one/line';
+  assert.equal(wrap(url), url, 'one long word stays as it is');
 });
 
 test('chapters: the first starts at 0:00, each runs to the next, and the outputs agree', () => {
@@ -243,8 +245,8 @@ test('work folder: a new, empty or earlier work folder is used; anyone else\'s f
 
 test('transcriber check: Node, the HyperFrames CLI, and Parakeet on Windows; nothing downloaded', () => {
   const names = (c) => c.filter((x) => !x.ok).map((x) => x.name);
-  assert.deepEqual(names(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')), ['hyperframes']);
-  assert.match(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')[1].fix, /ask the user first/);
+  assert.deepEqual(names(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')), ['hyperframes', 'speech model']);
+  assert.match(transcriberChecks({ os: 'windows' }, { cli: null }, '24.1.0')[1].fix, /only after a clear yes/);
   assert.deepEqual(names(transcriberChecks({ os: 'windows' }, { cli: '0.10.11', parakeet: false }, '24.1.0')), ['speech model']);
   assert.deepEqual(names(transcriberChecks({ os: 'macos' }, { cli: '0.10.11', parakeet: false, whisper: true }, '24.1.0')), []);
   assert.deepEqual(names(transcriberChecks({ os: 'linux' }, { cli: '0.10.11', parakeet: true }, '20.11.0')), ['node']);

@@ -1,5 +1,7 @@
 // Step 4: the sound first, then the words, in pieces, so hours of footage never run as one giant job.
-//   node <skill>/scripts/words.mjs [--work <folder>] [--only s1,s3] [--chunk 600] [--overlap 5]
+//   node <skill>/scripts/words.mjs [--work <folder>] [--only s1,s3] [--chunk 600] [--overlap 5] [--yes-download]
+//   --yes-download  only after the user said yes: lets the transcriber download what it lacks (the HyperFrames CLI,
+//                   a whisper model). Without it a missing piece stops the run with exit code 3 and says its size.
 // 1. audio/<id>.wav: each file's sound as 16 kHz mono (small and quick to read; the originals are only read).
 // 2. Each file in pieces of about --chunk seconds (10 min), split at a quiet spot, with --overlap seconds of extra
 //    sound on each side so no word is cut in half. Each piece is transcribed on this machine (transcribe.mjs) and
@@ -11,10 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { args, workDir, workPath, loadManifest, saveManifest, writeAtomic, readJson, renameRetry, ffmpeg, progress } from './media.mjs';
+import { args, workDir, workPath, loadManifest, saveManifest, writeAtomic, readJson, renameRetry, ffmpeg, progress, lockWork } from './media.mjs';
 import { planChunks, mergeChunks, fitToSound, pending, clock } from './timeline.mjs';
 import { audioQuiet } from './snap.mjs';
-import { coarseTimes } from './phrases.mjs';
+import { coarseTimes, coarseWarning } from './phrases.mjs';
 
 // The file's silent stretches: under -45 dB for half a second or more. Room tone louder than that finds none, and
 // then no word is trimmed.
@@ -40,7 +42,10 @@ async function extractAudio(work, s) {
 async function main() {
   const { flags } = args();
   const work = workDir(flags);
+  lockWork(work, 'words'); // one run at a time in a work folder
   const m = loadManifest(work);
+  // the HyperFrames version preflight pinned: every piece uses the same one, even if a new one comes out mid-job
+  if (m.hyperframes && !process.env.HYPERFRAMES_VERSION) process.env.HYPERFRAMES_VERSION = m.hyperframes;
   const only = flags.only ? String(flags.only).split(',') : null;
   const list = m.sources.filter((s) => !s.error && (!only || only.includes(s.id)));
   const save = () => saveManifest(work, m);
@@ -73,7 +78,7 @@ async function main() {
       fs.mkdirSync(tmpDir, { recursive: true });
       await ffmpeg(['-ss', String(c.from), '-t', String(c.to - c.from), '-i', wav, '-c:a', 'pcm_s16le', piece]);
       const t0 = Date.now();
-      const words = transcribe(piece, { tmpDir });
+      const words = transcribe(piece, { tmpDir, yesDownload: flags['yes-download'] === true });
       const took = (Date.now() - t0) / 1000;
       writeAtomic(wf, JSON.stringify(words) + '\n');
       fs.rmSync(piece, { force: true });
@@ -83,7 +88,7 @@ async function main() {
       const left = timed ? ((total - heard) * spent) / timed : 0;
       if (!warnedCoarse && coarseTimes(words).coarse) {
         warnedCoarse = true;
-        console.log(`warning: the word times are coarse (${transcribe.last?.engine || 'this engine'} gives most words no gap): cuts will lean on the sound alone. Parakeet gives better times (tools/transcribe.md); ask before installing it, then delete the words folder and run this again.`);
+        console.log(coarseWarning(transcribe.last?.engine));
       }
       console.log(`${s.id} ${s.name}: piece ${c.k + 1} of ${s.done.plan.length} done (${clock(c.own.from, 0)}-${clock(c.own.to, 0)}, ${words.length} words, ${Math.round(took)} s). All files: ${Math.round((heard / total) * 100)}%${left > 1 ? `, about ${left > 90 ? `${Math.round(left / 60)} min` : `${Math.round(left)} s`} left` : ''}`);
     }
@@ -101,5 +106,5 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  main().catch((e) => { console.error(`words: ${e.message}`); process.exit(1); });
+  main().catch((e) => { console.error(`words: ${e.message}`); process.exit(e.exitCode || 1); });
 }

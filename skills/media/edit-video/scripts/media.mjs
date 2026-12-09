@@ -41,18 +41,9 @@ export function workPath(work, ...parts) {
   if (!isInside(work, p)) throw new Error(`refusing to write ${p}: it is outside the work folder ${work}`);
   return p;
 }
-export function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (fallback !== undefined) return fallback; throw new Error(`cannot read ${file}: ${e.message}`); } }
-// Windows: a virus scanner or sync app may hold a new file a moment, so a rename tries again a few times.
-export function renameRetry(from, to) {
-  for (let i = 0; ; i++) { try { fs.renameSync(from, to); return; } catch (e) { if (i > 5 || !WIN) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } }
-}
-// Written to a temp file and renamed, so a crash or a closed laptop never leaves half a file.
-export function writeAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.part`;
-  fs.writeFileSync(tmp, text);
-  renameRetry(tmp, file);
-}
+// JSON reads (a BOM or UTF-16 from Windows PowerShell 5.1 is fine), and writes that never leave half a file.
+import { readJson, writeAtomic } from './read-json.mjs';
+export { parseJson, readJson, renameRetry, writeAtomic, writeJson } from './read-json.mjs';
 // Source ids name files and folders (audio/<id>.wav, words/<id>/), so only preflight's own ids are accepted.
 export const SOURCE_ID = /^s\d+$/;
 export function loadManifest(work) {
@@ -63,6 +54,42 @@ export function loadManifest(work) {
   return m;
 }
 export const saveManifest = (work, m) => writeAtomic(path.join(work, 'manifest.json'), JSON.stringify(m, null, 1) + '\n');
+
+// --- One step at a time in a work folder ---
+// preflight, words and render take <work>/.lock (the step and its process id) while they run, so two runs never
+// write the same work folder at once. A lock whose process has ended is cleared.
+export const LOCK = '.lock';
+export function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+// Who holds the lock now: { pid, step, at }, or null when it is free (or its process has ended).
+export function lockHolder(work, { alive = pidAlive, now = Date.now() } = {}) {
+  const file = path.join(work, LOCK);
+  let st;
+  try { st = fs.statSync(file); } catch { return null; }
+  const held = readJson(file, {});
+  // just made, not written yet: someone is starting
+  if (!held.pid) return now - st.mtimeMs < 5000 ? { pid: null, step: 'starting', at: new Date(st.mtimeMs).toISOString() } : null;
+  return held.pid === process.pid || alive(held.pid) ? held : null;
+}
+export const inUse = (work, h) => `${work} is in use by another run (${h.step}${h.pid ? `, process ${h.pid}` : ''}, since ${h.at}). Wait for it to end, then run this again. Two runs must not share one work folder.`;
+// Takes the lock for this process, or throws when a live run holds it. Returns release(); it is also released at exit.
+export function lockWork(work, step, { alive = pidAlive } = {}) {
+  const file = path.join(work, LOCK);
+  const release = () => { if (readJson(file, {}).pid === process.pid) fs.rmSync(file, { force: true }); };
+  for (let i = 0; i < 3; i++) {
+    try {
+      fs.writeFileSync(file, JSON.stringify({ pid: process.pid, step, at: new Date().toISOString() }) + '\n', { flag: 'wx' });
+      process.once('exit', release);
+      return release;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const h = lockHolder(work, { alive });
+      if (h?.pid === process.pid) return release;
+      if (h) throw new Error(inUse(work, h));
+      fs.rmSync(file, { force: true }); // left by a run that ended
+    }
+  }
+  throw new Error(`could not take ${file}: another run keeps taking it`);
+}
 export const source = (m, id) => { const s = m.sources.find((x) => x.id === id); if (!s) throw new Error(`no source "${id}" (the manifest has ${m.sources.map((x) => x.id).join(', ')})`); return s; };
 
 // --- Probing ---
@@ -117,8 +144,8 @@ export function encoderCandidates(platform = process.platform) {
 }
 // Settings for a clean training video: a bitrate by height for hardware encoders, CRF 20 for libx264.
 export const mbpsFor = (height) => (height <= 480 ? 2.5 : height <= 720 ? 5 : height <= 1080 ? 8 : height <= 1440 ? 14 : 30);
-export function encoderArgs(name, height, fps) {
-  const mbps = mbpsFor(height);
+// mbps sets the hardware bitrate (render.mjs --captioned aims lower, at the video's own rate).
+export function encoderArgs(name, height, fps, mbps = mbpsFor(height)) {
   const rate = [`-b:v`, `${mbps}M`, '-maxrate', `${mbps * 1.5}M`, '-bufsize', `${mbps * 2}M`];
   const g = ['-g', String(Math.round(fps * 2))];
   if (name === 'libx264') return ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', ...g];

@@ -1,6 +1,9 @@
 // The cut plan for a talking demo: transcribe the takes, read them as phrases, and show the plan as one page the user
 // approves before anything is cut. Run from the video workspace:
-//   node recorder/cutplan.mjs transcribe [take ...] [--force]   raw/<take>.words.json for each take in raw/
+//   node recorder/cutplan.mjs transcribe [take ...] [--force] [--yes-download]
+//                                                               raw/<take>.words.json for each take in raw/. A missing
+//                                                               CLI or speech model stops it (exit 3) until the user says
+//                                                               yes to the download; then add --yes-download
 //   node recorder/cutplan.mjs text                              cut/transcript.md: every take as timed phrases, with
 //                                                               long pauses, fillers and "cut that" redos marked
 //   node recorder/cutplan.mjs page [cut/edl.json]               cut/plan.html: each kept piece with a frame, what it
@@ -16,6 +19,7 @@ import { snap, audioQuiet } from './snap.mjs';
 import { phrases, coarseTimes, LONG } from './phrases.mjs';
 import { esc } from './voice.mjs';
 import { transcribe } from './transcribe.mjs';
+import { readJson } from './read-json.mjs';
 
 const ROOT = process.cwd();
 
@@ -31,7 +35,7 @@ function transcribeTakes(list, force) {
     const src = takeFile(t);
     if (!src) throw new Error(`no raw/${t} video`);
     const t0 = Date.now();
-    const words = transcribe(src);
+    const words = transcribe(src, { yesDownload: process.argv.includes('--yes-download') });
     fs.writeFileSync(out, JSON.stringify(words) + '\n');
     const { touching, coarse } = coarseTimes(words);
     const row = { take: t, words: words.length, ...transcribe.last, took_s: Math.round((Date.now() - t0) / 1000) };
@@ -46,7 +50,7 @@ function text() {
     const wf = path.join(ROOT, 'raw', `${t}.words.json`);
     if (!fs.existsSync(wf)) { md.push(`## ${t}`, '', '(not transcribed yet)', ''); continue; }
     md.push(`## ${t}`, '');
-    for (const p of phrases(JSON.parse(fs.readFileSync(wf, 'utf8')))) {
+    for (const p of phrases(readJson(wf))) {
       if (p.gapBefore >= LONG) md.push(`> pause ${p.gapBefore} s`);
       const flags = [p.fillers ? `${p.fillers} filler${p.fillers > 1 ? 's' : ''}` : null, p.redo ? 'REDO: drop this and the take it redoes' : null].filter(Boolean);
       md.push(`- \`[${t} ${p.start.toFixed(2)}-${p.end.toFixed(2)}]\` ${p.text}${flags.length ? `  **(${flags.join('; ')})**` : ''}`);
@@ -60,9 +64,9 @@ function text() {
 
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 function page(file) {
-  const plan = JSON.parse(fs.readFileSync(path.join(ROOT, file || 'cut/edl.json'), 'utf8'));
+  const plan = readJson(path.join(ROOT, file || 'cut/edl.json'));
   const words = {};
-  for (const k of plan.keep) if (!(k.take in words)) { const wf = path.join(ROOT, 'raw', `${k.take}.words.json`); words[k.take] = fs.existsSync(wf) ? JSON.parse(fs.readFileSync(wf, 'utf8')) : null; }
+  for (const k of plan.keep) if (!(k.take in words)) { const wf = path.join(ROOT, 'raw', `${k.take}.words.json`); words[k.take] = fs.existsSync(wf) ? readJson(wf) : null; }
   const snapped = plan.keep.map((k) => snap(k, words[k.take], words[k.take] ? audioQuiet(takeFile(k.take)) : null));
   const { segments, duration } = layout(snapped.map(({ notes, first, last, ...k }) => k));
   const thumbs = path.join(ROOT, 'cut', 'thumbs'); fs.mkdirSync(thumbs, { recursive: true });
@@ -82,7 +86,7 @@ function page(file) {
   for (const t of takes()) {
     const wf = path.join(ROOT, 'raw', `${t}.words.json`);
     if (!fs.existsSync(wf)) continue;
-    for (const p of phrases(JSON.parse(fs.readFileSync(wf, 'utf8')))) {
+    for (const p of phrases(readJson(wf))) {
       const kept = snapped.some((k) => k.take === t && (k.speed || 1) === 1 && !k.mute && Math.min(k.to, p.end) - Math.max(k.from, p.start) > (p.end - p.start) / 2);
       if (kept) continue;
       const own = (plan.drop || []).find((d) => d.take === t && Math.min(d.to, p.end) - Math.max(d.from, p.start) > 0);
@@ -118,5 +122,5 @@ if (isMain) {
     else if (cmd === 'text') text();
     else if (cmd === 'page') page(rest[0]);
     else { console.error('usage: node recorder/cutplan.mjs transcribe [take ...] | text | page [cut/edl.json]'); process.exit(1); }
-  } catch (e) { console.error(`cutplan: ${e.message}`); process.exit(1); }
+  } catch (e) { console.error(`cutplan: ${e.message}`); process.exit(e.exitCode || 1); }
 }

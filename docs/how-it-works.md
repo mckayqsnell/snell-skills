@@ -327,10 +327,15 @@ concurrency:
 - **shellcheck** checks every `.sh` file for common shell bugs.
 
 The rest of CI is `scripts/check.sh`, split into parallel jobs: plugin and
-skills (validate, listing, frontmatter, markdownlint), scripts and scrub,
-the kit and shared-file syncs, the changeset rule, and a demo-video smoke test. The demo-video
+skills (validate, listing, frontmatter, markdownlint), scripts and scrub
+(with the tools table, the skill rules and file encodings), the kit and
+shared-file syncs, the changeset rule, and a demo-video smoke test. The skill
+rules keep the plan and install gates in a skill that installs tools, run
+HyperFrames only through `hf.mjs` or `install.mjs`, read JSON through
+`readJson`, and keep Windows PowerShell 5.1 from writing UTF-16 or a BOM. The demo-video
 test runs on Linux, Windows and macOS: `check-setup.mjs` must name that OS's
-setup file and report ready, then it cuts a test clip, reads every kind of
+setup file and report ready, then it cuts a test clip, parses every
+PowerShell block (in Windows PowerShell 5.1 too, on Windows), reads every kind of
 `playwright-cli` shim, finds Playwright through pnpm's shim (`.cmd` on
 Windows), and records a short real take with `recorder.mjs`. An
 **All checks** job at the end is green only when every other job passed or

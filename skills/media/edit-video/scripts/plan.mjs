@@ -1,6 +1,6 @@
-// Reads edit/edl.json (the edit list) into exact pieces: the times she approved, each edge near speech moved to a
+// Reads edit/edl.json (the edit list) into exact pieces: the times the user approved, each edge near speech moved to a
 // quiet spot at a word edge (snap.mjs), every other edge only to the nearest quiet spot, laid end to end on whole frames. editlist.mjs and render.mjs both use it, so what
-// she approves is what renders. The format is in references/edit-list.md.
+// the user approves is what renders. The format is in references/edit-list.md.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -25,12 +25,14 @@ function cardModes(plan, work) {
   return { title: mode(c.title, c.titleFile, 'title'), end: mode(c.end, c.endFile, 'end'), seconds: Number(c.seconds || 4), notes };
 }
 
-function outputShape(plan, sources) {
+// The size and frame rate of the video: output's when set (the fps the user picked from machine.mjs's suggestion),
+// else the footage's, no taller than 1080 and no faster than 60 fps.
+export function outputShape(plan, sources) {
   const first = sources.find((s) => s.video) || {};
   const sh = first.video?.height || 720; const sw = first.video?.width || 1280;
   const height = even(Number(plan.output?.height) || Math.min(1080, sh));
   const width = even(Number(plan.output?.width) || (height * sw) / sh);
-  const fps = Number(plan.output?.fps) || Math.min(30, Math.round(first.video?.fps || 30)) || 30;
+  const fps = Number(plan.output?.fps) || Math.min(60, Math.round(first.video?.fps || 30)) || 30;
   return { width, height, fps };
 }
 
@@ -55,11 +57,11 @@ function nudge(t, quiet) {
 }
 
 // How far from speech an edge may be and still snap to the word: farther out, it is a silent stretch (a screen demo,
-// a pause she kept) and stays where it was written.
+// a pause the user kept) and stays where it was written.
 export const NEAR = 0.5;
 // The edges of one piece. An edge within NEAR of the first or last word it keeps (or inside a word) snaps to that
 // word's edge (snap.mjs); an edge farther from speech, or in a piece with no words, only moves to the nearest quiet
-// spot. Speech is never cut, and silence she kept is never dropped. With the sound, an edge with only quiet for NEAR
+// spot. Speech is never cut, and silence the user kept is never dropped. With the sound, an edge with only quiet for NEAR
 // on each side is in silence whatever the words say: engines often stretch a word across the pause before it.
 export function placeEdges(piece, words, quiet) {
   if (!words?.length) return { ...piece, from: nudge(piece.from, quiet), to: nudge(piece.to, quiet), notes: [] };
@@ -77,15 +79,29 @@ export function placeEdges(piece, words, quiet) {
   return out;
 }
 
+// Edges that cut nothing: the very start or end of a file, or a join where the next piece of the same file goes on
+// from the same time (a chapters-only job splits one file this way). They stay exactly as written: moving one would
+// drop or repeat sound for no reason.
+export function uncut(pieces, tol = 0.05) {
+  return pieces.map((p, i) => {
+    const prev = pieces[i - 1]; const next = pieces[i + 1];
+    return {
+      from: p.from <= tol || Boolean(prev && prev.src === p.src && Math.abs(prev.to - p.from) <= tol),
+      to: (p.duration != null && p.to >= p.duration - tol) || Boolean(next && next.src === p.src && Math.abs(next.from - p.to) <= tol),
+    };
+  });
+}
+
 export function resolvePlan(work, file = 'edit/edl.json', { snapEdges = true } = {}) {
   const planFile = path.resolve(work, file);
   const plan = readJson(planFile);
-  // what she approves is tied to this exact edit list: editlist.mjs list writes it into plan.md, render.mjs checks it
-  const edlHash = crypto.createHash('sha1').update(fs.readFileSync(planFile)).digest('hex').slice(0, 12);
+  const edlBytes = fs.readFileSync(planFile);
   const m = loadManifest(work);
   if (!Array.isArray(plan.keep) || !plan.keep.length) throw new Error(`${file} has no "keep" pieces`);
   const words = {}; const quiet = {};
   const notes = [];
+  const written = plan.keep.map((k) => { const s = source(m, k.src); return { src: s.id, from: parseTime(k.from), to: parseTime(k.to), duration: s.duration }; });
+  const fixed = uncut(written);
   const pieces = plan.keep.map((k, i) => {
     const s = source(m, k.src);
     const from = parseTime(k.from); const to = parseTime(k.to);
@@ -99,6 +115,8 @@ export function resolvePlan(work, file = 'edit/edl.json', { snapEdges = true } =
     let p = { ...k, src: s.id, from, to: Math.min(to, s.duration) };
     if (snapEdges && k.exact) p = snap(p, words[s.id] || [], quiet[s.id]);
     else if (snapEdges) p = placeEdges(p, words[s.id], quiet[s.id]);
+    if (fixed[i].from) { p.from = from; p.notes = (p.notes || []).filter((n) => !/^start/.test(n)); }
+    if (fixed[i].to) { p.to = Math.min(to, s.duration); p.notes = (p.notes || []).filter((n) => !/^end/.test(n)); }
     p.from = Math.max(0, p.from); p.to = Math.min(s.duration, p.to);
     return { ...p, notes: p.notes || [] };
   });
@@ -120,6 +138,11 @@ export function resolvePlan(work, file = 'edit/edl.json', { snapEdges = true } =
   const { segments, end } = layout(pieces, shape.fps, lead);
   const total = end + (cards.end ? cards.seconds : 0);
   const used = m.sources.filter((s) => !s.error);
+  // What the user approves is tied to this exact edit: the edit list and the cuts made from it (the manifest, word
+  // times and sound move the cut points). editlist.mjs list writes it into plan.md, approve into approved.txt, and
+  // render.mjs works it out again and checks both, so a preflight or words run after the yes needs a new yes.
+  const resolved = JSON.stringify({ segments: segments.map((g) => [g.src, +g.from.toFixed(3), +g.to.toFixed(3), +g.at.toFixed(3)]), shape, total: +total.toFixed(3) });
+  const edlHash = crypto.createHash('sha1').update(edlBytes).update('\0').update(resolved).digest('hex').slice(0, 12);
   return {
     plan, planFile, edlHash, manifest: m, work, segments, end, total, lead, shape, cards, words, notes: [...notes, ...cards.notes],
     cut: gaps(pieces, used, (plan.cuts || []).map((c) => ({ ...c, from: parseTime(c.from), to: parseTime(c.to) }))),

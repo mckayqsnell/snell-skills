@@ -72,11 +72,11 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: shellcheck, node --check, SKILL.md paths, skills named in docs, scrub, CI covers every step
+      - name: shellcheck, node --check, SKILL.md paths, skills named in docs, tools table, skill rules, encoding, scrub, CI covers every step
         run: |
           set -euo pipefail
           shellcheck --version
-          bash scripts/check.sh --only shellcheck,node-syntax,links,skill-docs,scrub,ci-steps
+          bash scripts/check.sh --only shellcheck,node-syntax,links,skill-docs,tools-table,skill-rules,encoding,scrub,ci-steps
 
   kit:
     name: Kit tests, kit and shared sync, plain language
@@ -230,7 +230,7 @@ jobs:
           WANT_OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
-          node skills/media/demo-video/scripts/check-setup.mjs
+          node skills/media/demo-video/scripts/check-setup.mjs --no-plan "CI checks setup only"
           node scripts/ci/demo-video-os.mjs --want "$WANT_OS"
 
       # Skips with a note when the demo-video skill is not in the branch.
@@ -239,6 +239,13 @@ jobs:
           set -euo pipefail
           bash scripts/check.sh --only demo-video
 
+      # Every ```powershell block parses: pwsh 7 on every runner, and Windows
+      # PowerShell 5.1 on Windows.
+      - name: PowerShell blocks parse
+        run: |
+          set -euo pipefail
+          bash scripts/check.sh --only powershell
+
       # edit-video: the ffmpeg-only check, then preflight, chunked words (stand-in words,
       # no transcriber) with a resume, an edit list, a render with chapters, subtitles,
       # clips and cards, all on a few minutes of testsrc2. Skips when the skill is not there.
@@ -246,7 +253,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f skills/media/edit-video/scripts/check-setup.mjs ]; then
-            node skills/media/edit-video/scripts/check-setup.mjs --no-browser
+            node skills/media/edit-video/scripts/check-setup.mjs --no-browser --no-plan "CI checks setup only"
           fi
           bash scripts/check.sh --only edit-video
 

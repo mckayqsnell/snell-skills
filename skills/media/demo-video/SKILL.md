@@ -9,13 +9,36 @@ You make a demo video of the user's app with no hands on the mouse. A script dri
 
 **This skill's folder** (`<skill>` below; use its full path from elsewhere) holds `scripts/` (copied into each video's workspace), `os/` (setup per OS), `tools/` (one file per outside tool: install, versions, how to run it), `platforms/` (each kind of app) and `references/` (the edit and the review). Read a file only when a step sends you to it.
 
-**The scripts are a head start, not a contract.** Run them first: they usually just work. If one breaks (a tool version that renamed or dropped something, an app the script didn't expect), read the error, check that tool's docs for the version installed (`node recorder/find-playwright.mjs` prints Playwright's path and version), and fix the workspace copy in `recorder/` or write your own script for the same job. Keep what each script is for: the event log (`raw/<clip>.events.json`) that `cut.mjs` and `demo-kit.js` read, 3200 px frames, a closed browser at the end. Note what you changed in `NOTES.md`; never edit the skill's own copies.
+**The scripts are a head start, not a contract.** Run them first: they usually just work. If one breaks (a tool version that renamed or dropped something, an app the script didn't expect), read the error, check that tool's docs for the version installed (`node recorder/find-playwright.mjs` prints Playwright's path and version), and fix the workspace copy in `recorder/` or write your own script for the same job. Keep what each script is for: the event log (`raw/<clip>.events.json`) that `cut.mjs` and `demo-kit.js` read, 3200 px frames, a closed browser at the end. Note what you changed in `NOTES.md`; never edit the skill's own copies. Never skip a step or swap in a tool of your own: the steps are where the user says yes.
 
 **Headless, always** (`tools/playwright-cli.md`). Drive the app with the recorder's headless browser or headless `playwright-cli`, never a window on the user's screen.
 
 **Nothing leaves the machine** but what the user turned on (ElevenLabs, a uisfx pack download).
 
-**Tell the user up front, in one line:** a demo video takes a while and uses a fair number of tokens (recording, rendering, and two critic sub-agents).
+## Before any tool call: the plan
+
+Your first reply starts with this block, before any command. Where an answer is missing, write your best guess and ask:
+
+> **Plan**
+>
+> 1. What we make, for whom, from what (hands-free, or the user's recording), and which extras.
+> 2. Length, shape and mode (Full or Quick).
+> 3. Frame rate, the render time at 30 and 60 fps ([`references/timing.md`](references/timing.md)), and that it uses a fair share of their usage (recording, rendering, two critic sub-agents).
+
+**Send it as your reply, then end your turn, even if they said yes up front.** Thinking does not count, and a plan only in `PLAN.md` does not count. If they said yes before, their next message means go. Answers to questions are not a yes to the plan. Never claim a plan you did not show. Update it after the interview (step 1) if the answers changed it.
+
+After their answer, save it as `PLAN.md` next to the app's folder, never inside it, with your file tool (Windows: `[IO.File]::WriteAllText`, `os/windows.md`). Pass `--plan <that file>` to `check-setup.mjs` and `setup.mjs`: `check-setup.mjs` refuses to run without it (exit 4), and `setup.mjs` copies it into the workspace. Only when there is truly no plan to show (a re-run to check one tool), use `--no-plan "<why>"` and tell the user why.
+
+## Stops an early yes never skips
+
+A user who answers everything up front ("yes to everything") still gets every stop. Each of these replies ends your turn, and only their next message lets you go on:
+
+1. The plan.
+2. Each install or download note.
+
+An early yes lets you keep each stop short. It never lets you skip one, or run the next step in the same turn. A yes given before the user saw the facts is not a yes to them: they may not like the size or the source. Ending your turn does not end the job: they answer, and you go on with nothing lost. So stop, even in a run where no one seems to be watching.
+
+**If a download fails or is blocked, stop and tell the user.** Never try it another way, such as `curl` by its full path or a script you write.
 
 ## 1. Interview first
 
@@ -33,9 +56,13 @@ Then follow the path. **Recorded mode:** step 2 with `--recorded`, then [`refere
 
 ## 2. Check the machine and the tools
 
-Install only what the path and mode from step 1 need, the way [`tools/install.md`](tools/install.md) says (ask once, latest versions, Node first). In plain words: ffmpeg makes and cuts the video files (a few hundred MB); Playwright drives a browser out of sight; HyperFrames does the polished edit.
+Install only what the path and mode from step 1 need, the way [`tools/install.md`](tools/install.md) says (Node first). In plain words: ffmpeg makes and cuts the video files (a few hundred MB); Playwright drives a browser out of sight; HyperFrames does the polished edit.
 
-Run `node "<skill>/scripts/check-setup.mjs"` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg and the transcriber instead of a browser. It prints the OS, the setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`, plus `os/browser.md` when it checks a browser), and `ok` or `MISSING` for each piece with the fix for this OS. Read only those files and follow them until the check prints `ready: yes`.
+Run `node "<skill>/scripts/check-setup.mjs" --plan <PLAN.md>` from the app's folder, so it finds the app's own Playwright (quote the path: Windows user folders often have spaces). In recorded mode add `--recorded`: nothing drives an app, so it checks ffmpeg and the transcriber instead of a browser. It prints the OS, the setup file to read (`os/macos.md`, `os/windows.md` or `os/linux.md`, plus `os/browser.md` when it checks a browser), and `ok` or `MISSING` for each piece with the fix for this OS. Read only those files and follow them until the check prints `ready: yes`.
+
+- **Use every `ok` tool as it is**, with no ask. Offer an `update` line once, with the plan.
+- **Before the first install or download, paste each `note:` in the chat and wait for a clear yes**, even if they said yes earlier. Send the note and end your turn. Never say you gave a note you did not. After the yes, run its fix: installs go through `scripts/install.mjs` ([`tools/tools.md`](tools/tools.md) lists every tool). A `sudo` or admin line is for the user to run.
+- **Never download with `curl` or by hand:** every download goes through a skill script (`install.mjs`, `hf-init.mjs`, `sfx-packs.mjs`, `voice.mjs`), and a script that would download stops (exit 3) until you add `--yes-download` after a yes.
 
 - **Full** mode needs the HyperFrames plugin: [`tools/hyperframes.md`](tools/hyperframes.md) "Install". Until it is there, offer **Quick** mode, which never needs it.
 - **Recorded mode** transcribes the takes: [`tools/transcribe.md`](tools/transcribe.md) (a download on first use, and Parakeet first on Windows).
@@ -50,7 +77,8 @@ Step 1 settled the path, the goal and the feel. Ask the rest before you record, 
 - **Music** (opt-in, always ask): none; a track from HeyGen's catalog (needs a free HeyGen sign-in); a free track from Pixabay the user downloads; or a generated one.
 - **Must show, must hide:** features, screens or data that must or must not appear.
 - **Sign-in:** only if you could not find a test login, seed or reset command in the repo.
-- **Shape:** 1920×1080 at 60 fps by default; `vertical` gives 1080×1920.
+- **Shape:** 1920×1080 by default; `vertical` gives 1080×1920.
+- **Frame rate:** run `node "<skill>/scripts/machine.mjs"`, suggest what it says (60 fps on a strong machine, 30 on a light one) with the render time at both ([`references/timing.md`](references/timing.md)), and let the user pick.
 
 ## 4. Read the platform file
 
@@ -78,7 +106,7 @@ With a voiceover, write `voice/script.json` now from the shot list and make the 
 
 ## 7. Record the takes
 
-1. Make the workspace next to the repo, `<parent of repo>/<repo>-demo-video/`: `node "<skill>/scripts/setup.mjs" <app-repo> [name]` (`[name]` overrides the folder name; `--print-path` only prints the path and makes nothing). A hosted app with no repo: pass the folder it should go in and a name (`setup.mjs ~/Videos <app>-demo-video`). Full mode: do [`references/full.md`](references/full.md) "Set up" instead. It never overwrites files.
+1. Make the workspace next to the app's folder (never inside it, even for a plain HTML app), `<parent of app>/<app>-demo-video/`: `node "<skill>/scripts/setup.mjs" <app-folder> --plan <PLAN.md>` (`--name <name>` overrides the folder name; `--print-path` only prints the path and makes nothing; `--help` makes nothing). A hosted app with no code here: `--workspace <folder>` is that exact folder, and it must be new, empty or an earlier workspace (`setup.mjs --workspace ~/Videos/<app>-demo-video`). Full mode: do [`references/full.md`](references/full.md) "Set up" instead. It saves the job's one HyperFrames version in `demo-video.json`, and keeps any copy you edited when run again.
 2. Write `recorder/scenes.mjs` from `recorder/scenes.example.mjs` and the shot list. Before the long take, run a 10 s test take of the trickiest beat and check its marks and boxes arrived in `raw/<clip>.events.json`. Prefer **one long take** through the whole story: the edit then moves the camera between beats instead of hard-cutting, and the app's state carries over. An app or demo server that remembers state (a name typed last time, a failed run) must start fresh for every take: restart it or use its reset first.
 3. Run it: `node recorder/scenes.mjs story`. It prints the engine, frame width, frames and marks.
 4. **The take passes** when `raw/<clip>.events.json` shows `frameWidth` 3200 (a 1280-wide page at 2.5×), every mark you expected, and no `timeout` mark. Then look at a contact sheet: `node recorder/sheet.mjs raw/story.mp4 sheets/story.png 0 <end> 1 6 320` (0 s to the take's length, one frame a second, 6 across, 320 px tiles). A wrong screen, a stuck spinner or an error toast means a retake, not a fix in the edit. A `missing-box` mark means a zoom target matched nothing: fix the locator and retake.
@@ -93,6 +121,8 @@ With a voiceover, write `voice/script.json` now from the shot list and make the 
 ## 9. Review with two critics
 
 Follow [`references/critics.md`](references/critics.md): two critic sub-agents (motion and timing; story and clarity), a third only for videos over 2 minutes. Fix every P0 and P1, re-render, and run the critics again. Stop after 2 fix rounds and list what is left.
+
+**A hard gate, at every effort.** Never skip the critics to save time or usage. Write each round in `REVIEW.md`. In Full mode `node recorder/final.mjs` renders the final only after `REVIEW.md` has a round with every P0 and P1 ending in `fixed` or `told`.
 
 ## 10. Hand over and clean up
 

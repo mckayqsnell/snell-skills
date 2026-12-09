@@ -132,7 +132,7 @@ export function cues(words, { chars = 42, lines = 2, maxDur = 6, gap = 0.8 } = {
   for (const w of words) {
     if (cur) {
       const last = cur.words.at(-1);
-      const tooLong = textOf([...cur.words, w]).length > chars * lines || w.end - cur.start > maxDur;
+      const tooLong = !fits(textOf([...cur.words, w]), chars, lines) || w.end - cur.start > maxDur;
       const sentence = /[.?!]["')]?$/.test(last.text) && textOf(cur.words).length >= chars / 2;
       if (w.piece !== last.piece || w.start - last.end >= gap || tooLong || sentence) flush();
     }
@@ -146,16 +146,52 @@ export function cues(words, { chars = 42, lines = 2, maxDur = 6, gap = 0.8 } = {
     return { start: c.start, end: +Math.max(end, c.words.at(-1).end).toFixed(3), text: wrap(textOf(c.words), chars) };
   });
 }
-// Two balanced lines when a cue is longer than one.
+// The lines a text needs at chars a line, filled word by word (a word longer than a line gets its own).
+export function greedyLines(text, chars = 42) {
+  const out = [];
+  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+    if (out.length && `${out.at(-1)} ${w}`.length <= chars) out[out.length - 1] += ` ${w}`; else out.push(w);
+  }
+  return out;
+}
+export const fits = (text, chars = 42, lines = 2) => greedyLines(text, chars).length <= lines;
+// Two balanced lines when a cue is longer than one (each within chars when the text fits in two).
 export function wrap(text, chars = 42) {
+  text = String(text).replace(/\s+/g, ' ').trim();
   if (text.length <= chars) return text;
   const words = text.split(' '); let best = null;
+  if (words.length < 2) return text; // one long word (a URL, say): nowhere to break it
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' '); const b = words.slice(i).join(' ');
     const score = Math.max(a.length, b.length);
     if (!best || score < best.score) best = { score, text: `${a}\n${b}` };
   }
   return best.text;
+}
+// Cues read back from an .srt (maybe edited by hand): each one wrapped again, and one that does not fit in lines
+// lines of chars split into cues in turn, its time shared out by length. Captions built from these keep the rule.
+export function parseSrt(text) {
+  const t = (v) => { const [h, m, rest] = v.trim().replace(',', '.').split(':'); return Number(h) * 3600 + Number(m) * 60 + Number(rest); };
+  return String(text).replace(/^\uFEFF/, '').replace(/\r/g, '').trim().split(/\n\s*\n/).map((b) => {
+    const l = b.split('\n'); const i = l.findIndex((x) => x.includes('-->'));
+    if (i < 0) return null;
+    const [a, z] = l[i].split('-->');
+    return { start: t(a), end: t(z), text: l.slice(i + 1).join(' ').trim() };
+  }).filter((c) => c && c.text);
+}
+export function fitCues(list, { chars = 42, lines = 2 } = {}) {
+  const out = [];
+  for (const c of list) {
+    const all = greedyLines(c.text, chars); const parts = [];
+    for (let i = 0; i < all.length; i += lines) parts.push(all.slice(i, i + lines).join(' '));
+    const total = parts.reduce((n, p) => n + p.length, 0); let at = c.start;
+    for (const [k, p] of parts.entries()) {
+      const end = k === parts.length - 1 ? c.end : at + ((c.end - c.start) * p.length) / total;
+      out.push({ start: +at.toFixed(3), end: +end.toFixed(3), text: wrap(p, chars) });
+      at = end;
+    }
+  }
+  return out;
 }
 export const shiftCues = (list, by) => list.map((c) => ({ ...c, start: +(c.start + by).toFixed(3), end: +(c.end + by).toFixed(3) }));
 export const toSrt = (list) => list.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
@@ -214,7 +250,7 @@ export function clipsFrom(spec, segments) {
 }
 
 // --- What was cut ---
-// For the edit list she reads: the stretches of each source no piece keeps, with the plan's reason when it gives one.
+// For the edit list the user reads: the stretches of each source no piece keeps, with the plan's reason when it gives one.
 export function gaps(keeps, sources, reasons = [], min = 1) {
   const out = [];
   for (const src of sources) {

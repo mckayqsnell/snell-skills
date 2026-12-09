@@ -19,6 +19,7 @@ import { chmod, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { isMain } from "./lib/is-main.mjs";
 import { EXIT, KitError, compare, exists, makeLogger, snapshot, validateTargets } from "./sync-kit.mjs";
 
 const CONFIG = "shared/sync.config.json";
@@ -200,6 +201,6 @@ export async function run(argv, { root: rootIn, log: logIn } = {}) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === (await realpath(process.argv[1]).catch(() => process.argv[1]))) {
+if (isMain(import.meta.url)) {
   process.exitCode = await run(process.argv.slice(2));
 }
